@@ -1,4 +1,5 @@
 import logging
+import os
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -37,6 +38,9 @@ def report(as_of: str = typer.Option(None, help="YYYY-MM-DD, default today")):
 def alert(dry_run: bool = False):
     """Send the summary card to Telegram (skipped without TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)."""
     card = alert_mod.format_card(analysis.summarize(journal.load(14)))
+    warning = alert_mod.instagram_token_warning(os.environ)
+    if warning:
+        card += f"\n\n⚠️ {warning}"
     if dry_run:
         typer.echo(card)
     elif not alert_mod.send(card):

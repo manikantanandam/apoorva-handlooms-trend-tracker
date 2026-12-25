@@ -131,3 +131,33 @@ def test_instagram_stops_on_rate_limit():
     finally:
         instagram.httpx.Client = real
     assert len(calls) == 1  # gave up after the first rejected call
+
+
+def _debug_token_client(data):
+    import httpx
+    return httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": data})))
+
+
+def test_instagram_token_warning():
+    from handloomtrends import alert
+    now = 1_000_000_000
+    env = {"IG_ACCESS_TOKEN": "t"}
+    day = 86400
+    soon = _debug_token_client({"is_valid": True, "expires_at": now + 10 * day, "data_access_expires_at": now + 80 * day})
+    assert "expires in 10 days" in alert.instagram_token_warning(env, soon, now)
+    later_data = _debug_token_client({"is_valid": True, "expires_at": now + 60 * day, "data_access_expires_at": now + 5 * day})
+    assert "expires in 5 days" in alert.instagram_token_warning(env, later_data, now)  # the earlier of the two
+    assert alert.instagram_token_warning(env, _debug_token_client({"is_valid": True, "expires_at": now + 60 * day}), now) is None
+    assert "INVALID" in alert.instagram_token_warning(env, _debug_token_client({"is_valid": False}), now)
+    assert alert.instagram_token_warning({}, None, now) is None
+
+
+def test_instagram_token_warning_when_token_is_fully_expired():
+    import httpx
+    from handloomtrends import alert
+    expired = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(
+        400, json={"error": {"message": "Error validating access token", "code": 190}})))
+    other = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(
+        500, json={"error": {"message": "temporary", "code": 2}})))
+    assert "INVALID" in alert.instagram_token_warning({"IG_ACCESS_TOKEN": "t"}, expired)
+    assert alert.instagram_token_warning({"IG_ACCESS_TOKEN": "t"}, other) is None  # an outage is not an alarm
