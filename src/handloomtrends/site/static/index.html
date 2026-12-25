@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Handloom Trend Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#faf7f2;--fg:#2b2118;--mut:#7a6a5a;--card:#fff;--line:#e6dccd;--acc:#a23b2a}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1713;--fg:#f0e8dc;--mut:#a89a88;--card:#262019;--line:#3a3128;--acc:#e0795f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}h1{margin:.2em 0}h2{margin-top:1.8em}
+.mut{color:var(--mut)}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}.card .b{padding:10px;font-size:13px}
+.card a{color:var(--fg);text-decoration:none}.tag{display:inline-block;background:var(--line);border-radius:4px;padding:0 6px;margin:2px 2px 0 0;font-size:11px}
+.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.stat b{display:block;font-size:20px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.up{color:#2e7d32}.dn{color:#c62828}.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;height:320px}
+</style>
+</head>
+<body><main>
+<h1>Handloom Trend Tracker</h1>
+<p class="mut" id="sub">Loading…</p>
+<nav id="tabs"></nav>
+<div class="stats" id="stats"></div>
+<h2>Top designs this week</h2><div class="grid" id="designs"></div>
+<h2>Trending attributes</h2>
+<nav id="cats"></nav><div class="chart"><canvas id="chart"></canvas></div><table id="tbl"></table>
+<p class="mut">Engagement = likes + 3×comments + 5×shares + 0.02×views. Score ranks a post within its own platform. Instagram hashtag data has no comment text, views or shares; YouTube has no shares.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),n=x=>x.toLocaleString("en-IN");
+let S,plat="all",cat="weave",chart;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function tabs(el,items,cur,set){el.innerHTML="";items.forEach(i=>{const b=document.createElement("button");b.textContent=i;
+ b.className=i===cur?"on":"";b.onclick=()=>{set(i);render()};el.append(b)})}
+function render(){
+ tabs($("tabs"),["all",...Object.keys(S.platforms)],plat,v=>plat=v);
+ tabs($("cats"),Object.keys(S.attributes),cat,v=>cat=v);
+ const P=plat==="all"?null:S.platforms[plat];
+ const sum=k=>P?P[k]:Object.values(S.platforms).reduce((a,p)=>a+p[k],0);
+ $("stats").innerHTML=["posts","views","likes","comments","shares"].map(k=>`<div class="stat"><span class="mut">${k}</span><b>${n(sum(k))}</b></div>`).join("");
+ const list=(P?P.top:S.top_designs);
+ $("designs").innerHTML=list.map(d=>`<div class="card"><a href="${esc(d.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(d.thumbnail)}" alt=""></a><div class="b">
+  <b>${esc(d.platform)}</b> · score ${d.score}<br>${esc(d.title||d.caption)}<br><span class="mut">♥ ${n(d.likes)} · 💬 ${n(d.comments)}${d.shares?` · ↗ ${n(d.shares)}`:""}${d.views?` · ▶ ${n(d.views)}`:""}</span><br>
+  ${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`).join("")||'<p class="mut">No posts yet.</p>';
+ const rows=S.attributes[cat];
+ chart&&chart.destroy();
+ chart=new Chart($("chart"),{type:"bar",data:{labels:rows.map(r=>r.name),datasets:[
+  {label:"This week",data:rows.map(r=>r.engagement),backgroundColor:"#a23b2a"},
+  {label:"Previous week",data:rows.map(r=>r.prev_engagement),backgroundColor:"#c9b79c"}]},
+  options:{maintainAspectRatio:false,scales:{y:{title:{display:true,text:"Engagement"}}}}});
+ $("tbl").innerHTML="<tr><th>"+cat+"</th><th>Posts</th><th>Engagement</th><th>vs last week</th></tr>"+rows.map(r=>
+  `<tr><td>${esc(r.name)}</td><td>${r.posts}</td><td>${n(r.engagement)}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"new":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
+}
+fetch("data/summary.json").then(r=>r.json()).then(s=>{S=s;$("sub").textContent=`Last 7 days to ${s.as_of} · ${s.posts} posts`;render()})
+ .catch(()=>$("sub").textContent="No data yet. Run a scan first.");
+</script>
+</body></html>

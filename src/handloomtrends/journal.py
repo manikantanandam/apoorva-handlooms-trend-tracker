@@ -1,0 +1,29 @@
+"""One CSV per scan day in journal/days/. Each row is a post's metrics as seen that day."""
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from .models import FIELDS, Post
+
+JOURNAL = Path("journal/days")
+
+
+def save(posts: list[Post], day: date, root: Path = JOURNAL) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / f"{day.isoformat()}.csv"
+    pd.DataFrame([p.row() for p in posts], columns=FIELDS).to_csv(path, index=False)
+    return path
+
+
+def load(days: int, as_of: date | None = None, root: Path = JOURNAL) -> pd.DataFrame:
+    """Latest snapshot of every post posted in the `days` before `as_of` (default today, UTC)."""
+    as_of = as_of or datetime.now(timezone.utc).date()
+    frames = [pd.read_csv(f, keep_default_na=False) for f in sorted(root.glob("*.csv"))
+              if f.stem <= as_of.isoformat()]
+    if not frames:
+        return pd.DataFrame(columns=FIELDS)
+    df = pd.concat(frames).drop_duplicates(["platform", "post_id"], keep="last")  # files are date-sorted
+    posted = pd.to_datetime(df["posted_at"], utc=True, errors="coerce")
+    start = pd.Timestamp(as_of - timedelta(days=days - 1), tz="UTC")
+    return df[posted >= start].reset_index(drop=True)

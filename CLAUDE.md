@@ -1,0 +1,27 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Daily scanner of handloom saree design trends on Instagram, YouTube and Facebook, modelled on `../ai-stock-market` (Python + uv, CSV journal committed by CI, static dashboard on GitHub Pages at manikantanandam.github.io/apoorva-handlooms-trend-tracker).
+
+## Commands
+
+- Setup: `uv sync`; tests: `uv run pytest` (offline, synthetic posts); single test: `uv run pytest tests/test_analysis.py::test_tag_finds_weave_and_colour`
+- `uv run handloom scan [--platform youtube]`: collects posts, writes `journal/days/<date>.csv`
+- `uv run handloom report` / `alert [--dry-run]`: 7-day summary card (alert goes to Telegram)
+- `uv run handloom site [--out site]`: builds the dashboard from the journal; serve with `python -m http.server -d site`
+- Secrets (env): `YOUTUBE_API_KEY`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `FB_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. A platform without its secret is skipped.
+
+## Architecture (`src/handloomtrends/`)
+
+- `collectors/`: one module per platform returning `models.Post` rows. API limits shape the design: Instagram `recent_media` covers only 24h (so the daily journal builds the 7-day window), has no comment text, views or shares, and allows 30 hashtags per 7 days; YouTube has no shares; Facebook has no public search (only listed Pages in `config.FACEBOOK_PAGES`, needs Page Public Content Access).
+- `journal.py`: one CSV per scan day; `load(days)` keeps each post's latest snapshot posted within the window.
+- `analysis.py`: tags posts from text using `config.ATTRIBUTES` (weave, colour, motif, fabric), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
+- `site/`: `build` writes `data/summary.json` next to `static/index.html` (Chart.js from cdnjs, no build step).
+- Workflows: `daily-scan.yml` (scan, alert, PR with journal), `pages.yml` (deploy on push to main), `tests.yml`.
+
+## Git workflow
+
+Work on a branch and open PRs; the user merges on GitHub. Don't commit local `journal/` scans (CI owns it).

@@ -1,0 +1,19 @@
+"""Builds the static dashboard: copies static/ and writes data/summary.json."""
+import json
+import shutil
+from datetime import date
+from pathlib import Path
+
+from .. import analysis, journal
+
+STATIC = Path(__file__).parent / "static"
+
+
+def build(out: Path, as_of: date | None = None) -> dict:
+    summary = analysis.summarize(journal.load(14, as_of), as_of)
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(STATIC, out)
+    (out / "data").mkdir()
+    (out / "data" / "summary.json").write_text(json.dumps(summary, indent=1, default=str))
+    return summary

@@ -1,0 +1,46 @@
+# Collects posts once a day (Instagram's recent_media only reaches back 24h, so the
+# journal builds the 7-day window) and opens a PR with the snapshot; merge it on GitHub.
+# Secrets: YOUTUBE_API_KEY, IG_USER_ID, IG_ACCESS_TOKEN, FB_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+name: Daily scan
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync
+      - name: Scan
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
+        run: uv run handloom scan
+      - name: Alert
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: uv run handloom alert
+      - name: Open PR with the journal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain journal)" ]; then exit 0; fi
+          b="journal/$(date -u +%F)-$GITHUB_RUN_ID"
+          git checkout -b "$b"
+          git add journal
+          git commit -m "Journal $(date -u +%F)"
+          git push origin "$b"
+          gh pr create --title "Journal $(date -u +%F)" --body "Daily scan snapshot." --base main --head "$b"

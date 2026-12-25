@@ -1,0 +1,57 @@
+"""YouTube Data API v3. Needs YOUTUBE_API_KEY. Gives views, likes, comment counts and comment text; no shares.
+
+Quota: each search costs 100 units of the 10,000 daily free quota.
+"""
+from datetime import datetime, timezone
+
+import httpx
+
+from ..config import YOUTUBE_QUERIES
+from ..models import Post
+
+API = "https://www.googleapis.com/youtube/v3"
+COMMENT_VIDEOS = 15  # read comments for the most-engaged videos only
+
+
+def _get(client: httpx.Client, path: str, **params) -> dict:
+    r = client.get(f"{API}/{path}", params=params, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
+def collect(since: datetime, env) -> list[Post]:
+    key = env.get("YOUTUBE_API_KEY")
+    if not key:
+        return []
+    after = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found: dict[str, str] = {}  # video id -> query
+    with httpx.Client() as c:
+        for q in YOUTUBE_QUERIES:
+            data = _get(c, "search", key=key, q=q, part="id", type="video", order="viewCount",
+                        publishedAfter=after, maxResults=50, regionCode="IN")
+            for item in data.get("items", []):
+                found.setdefault(item["id"]["videoId"], q)
+        posts: list[Post] = []
+        ids = list(found)
+        for i in range(0, len(ids), 50):
+            data = _get(c, "videos", key=key, part="snippet,statistics", id=",".join(ids[i:i + 50]))
+            for v in data.get("items", []):
+                s, st = v["snippet"], v.get("statistics", {})
+                thumbs = s.get("thumbnails", {})
+                posts.append(Post(
+                    platform="youtube", post_id=v["id"], url=f"https://www.youtube.com/watch?v={v['id']}",
+                    title=s.get("title", ""), caption=s.get("description", "")[:500],
+                    author=s.get("channelTitle", ""), posted_at=s.get("publishedAt", ""),
+                    thumbnail=(thumbs.get("medium") or thumbs.get("default") or {}).get("url", ""),
+                    views=int(st.get("viewCount", 0)), likes=int(st.get("likeCount", 0)),
+                    comments=int(st.get("commentCount", 0)), query=found[v["id"]],
+                ))
+        for p in sorted(posts, key=lambda p: p.likes + 3 * p.comments, reverse=True)[:COMMENT_VIDEOS]:
+            try:
+                data = _get(c, "commentThreads", key=key, part="snippet", videoId=p.post_id,
+                            order="relevance", maxResults=20, textFormat="plainText")
+            except httpx.HTTPStatusError:  # comments disabled on the video
+                continue
+            p.top_comments = " || ".join(
+                i["snippet"]["topLevelComment"]["snippet"]["textDisplay"][:200] for i in data.get("items", []))
+    return posts
