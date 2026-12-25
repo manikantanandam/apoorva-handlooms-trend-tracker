@@ -1,6 +1,9 @@
 """Tag posts with design attributes and rank designs and trends. Pure functions over journal rows."""
 from datetime import date, datetime, timedelta, timezone
 
+import re
+from functools import lru_cache
+
 import pandas as pd
 
 from . import trends as trends_mod
@@ -13,10 +16,25 @@ def engagement(df: pd.DataFrame) -> pd.Series:
     return df["likes"] * W_LIKE + df["comments"] * W_COMMENT + df["shares"] * W_SHARE + df["views"] * W_VIEW
 
 
+@lru_cache(maxsize=None)
+def _pattern(word: str) -> re.Pattern:
+    # Short words ("red", "silk") must be whole words, or "tired" tags Red. They may also lead a
+    # hashtag compound ("#redsaree"). Longer words are distinctive enough to match as substrings.
+    if len(word) > 5:
+        return re.compile(re.escape(word))
+    return re.compile(rf"\b{re.escape(word)}(?:s\b|(?=sar[ei]e?)|\b)")
+
+
 def tag(text: str) -> dict[str, list[str]]:
     text = text.lower()
-    return {cat: [name for name, words in names.items() if any(w in text for w in words)]
-            for cat, names in ATTRIBUTES.items()}
+    out = {cat: [name for name, words in names.items() if any(_pattern(w).search(text) for w in words)]
+           for cat, names in ATTRIBUTES.items()}
+    fabric = out["fabric"]
+    if "Silk cotton" in fabric:  # the blend is not also plain silk or plain cotton
+        out["fabric"] = ["Silk cotton"]
+    elif "Tussar" in fabric:
+        out["fabric"] = [f for f in fabric if f != "Silk"]
+    return out
 
 
 def prepare(df: pd.DataFrame) -> pd.DataFrame:

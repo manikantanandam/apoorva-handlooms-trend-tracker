@@ -52,8 +52,8 @@ ATTRIBUTES: dict[str, dict[str, list[str]]] = {
         "Paisley": ["paisley", "mango motif", "kalga"], "Tribal": ["tribal", "madhubani", "kalamkari"],
     },
     "fabric": {
-        "Pure cotton": ["pure cotton", "cotton"], "Silk": ["silk", "pattu"],
-        "Silk cotton": ["silk cotton", "silk-cotton"], "Tussar": ["tussar", "tasar"],
+        "Pure cotton": ["cotton"], "Silk": ["silk", "pattu"],
+        "Silk cotton": ["silk cotton", "silk-cotton", "cotton silk"], "Tussar": ["tussar", "tasar"],
         "Linen": ["linen"],
     },
 }
