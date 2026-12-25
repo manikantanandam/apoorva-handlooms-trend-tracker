@@ -104,3 +104,30 @@ def test_instagram_hashtag_search_collects_and_filters_by_window():
     client = httpx.Client(transport=httpx.MockTransport(handler))
     posts = instagram.fetch_hashtag(client, "uid", "tok", "mangalagirisarees", datetime(2026, 12, 18, tzinfo=timezone.utc))
     assert {p.post_id for p in posts} == {"m1"} and posts[0].query == "#mangalagirisarees" and posts[0].likes == 20
+
+
+def test_rerun_same_day_merges_instead_of_overwriting(tmp_path):
+    journal.save([post("yt1", 1, "Mangalagiri handloom", likes=5),
+                  post("ig1", 1, "Mangalagiri handloom", platform="instagram")], TODAY, tmp_path)
+    journal.save([post("yt1", 1, "Mangalagiri handloom", likes=9)], TODAY, tmp_path)  # Instagram failed this time
+    df = journal.load(7, TODAY, tmp_path)
+    assert sorted(df["post_id"]) == ["ig1", "yt1"] and df[df["post_id"] == "yt1"]["likes"].iloc[0] == 9
+
+
+def test_instagram_stops_on_rate_limit():
+    import httpx
+    from handloomtrends.collectors import instagram
+
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req.url.path)
+        return httpx.Response(403, json={"error": {"message": "(#4) Application request limit reached", "code": 4}})
+
+    real = httpx.Client
+    instagram.httpx.Client = lambda **kw: real(transport=httpx.MockTransport(handler))
+    try:
+        assert instagram.collect(datetime(2026, 12, 18, tzinfo=timezone.utc), {"IG_USER_ID": "u", "IG_ACCESS_TOKEN": "t"}) == []
+    finally:
+        instagram.httpx.Client = real
+    assert len(calls) == 1  # gave up after the first rejected call

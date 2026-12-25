@@ -53,6 +53,16 @@ def _why(exc: Exception) -> str:
     return repr(exc)
 
 
+def _rate_limited(exc: Exception) -> bool:
+    """Meta app/user rate limits (codes 4, 17, 32, 613): every further call would fail too."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        try:
+            return exc.response.json()["error"].get("code") in (4, 17, 32, 613)
+        except (ValueError, KeyError):
+            return False
+    return False
+
+
 def _parse_ts(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00").replace("+0000", "+00:00"))
 
@@ -92,10 +102,16 @@ def collect(since: datetime, env) -> list[Post]:
                     posts.setdefault(p.url or p.post_id, p)
             except (httpx.HTTPStatusError, KeyError) as exc:  # not a professional account, renamed, or token expired
                 log.warning("instagram @%s skipped: %s", username, _why(exc))
+                if _rate_limited(exc):
+                    log.warning("instagram rate limit reached; stopping Instagram for this scan")
+                    return list(posts.values())
         for tag in INSTAGRAM_HASHTAGS:
             try:
                 for p in fetch_hashtag(c, uid, token, tag, since):
                     posts.setdefault(p.url or p.post_id, p)
             except (httpx.HTTPStatusError, KeyError) as exc:
                 log.warning("instagram #%s skipped: %s", tag, _why(exc))
+                if _rate_limited(exc):
+                    log.warning("instagram rate limit reached; stopping Instagram for this scan")
+                    break
     return list(posts.values())

@@ -10,9 +10,15 @@ JOURNAL = Path("journal/days")
 
 
 def save(posts: list[Post], day: date, root: Path = JOURNAL) -> Path:
+    """Write the day's snapshot. A rerun the same day is merged in (newest metrics win) so a scan where one
+    platform failed, e.g. an API rate limit, never erases posts an earlier run collected."""
     root.mkdir(parents=True, exist_ok=True)
     path = root / f"{day.isoformat()}.csv"
-    pd.DataFrame([p.row() for p in posts], columns=FIELDS).to_csv(path, index=False)
+    new = pd.DataFrame([p.row() for p in posts], columns=FIELDS)
+    if path.exists():
+        old = pd.read_csv(path, keep_default_na=False)
+        new = pd.concat([old, new]).drop_duplicates(["platform", "post_id"], keep="last")
+    new.to_csv(path, index=False)
     return path
 
 
