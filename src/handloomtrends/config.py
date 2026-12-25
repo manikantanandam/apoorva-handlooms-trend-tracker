@@ -1,11 +1,9 @@
 """Search terms and the attribute dictionary used to tag designs from post text."""
 
-# Hashtags (no '#') searched on Instagram; Graph API allows 30 unique hashtags per 7 days.
-HASHTAGS = [
-    "handloomsaree", "handloomsarees", "pochampallysaree", "ikatsaree", "kanchipuramsilk",
-    "banarasihandloom", "gadwalsaree", "narayanpetsaree", "venkatagirisaree", "mangalagirisaree",
-    "uppadasaree", "dharmavaramsaree", "chanderisaree", "maheshwarisaree", "linensaree",
-    "jamdanisaree", "kotadoriasaree", "khadicottonsaree",
+# Public Instagram Business/Creator accounts to watch (usernames, no '@'). Personal accounts cannot be read.
+# PLACEHOLDER: replace with the handloom brands, weavers and boutiques you want to track.
+INSTAGRAM_WATCHLIST = [
+    "apoorva.online",
 ]
 
 # Free-text queries used on YouTube.
