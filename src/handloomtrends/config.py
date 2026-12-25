@@ -10,10 +10,25 @@ RELEVANCE_KEYWORDS = ["mangalagiri", "mangalgiri", "managalagiri", "mangalagri"]
 HANDLOOM_KEYWORDS = ["handloom", "hand loom", "hand-loom", "handwoven", "hand woven", "hand-woven"]
 EXCLUDE_KEYWORDS = ["powerloom", "power loom", "power-loom", "machine made", "machine-made"]
 
-# Public Instagram Business/Creator accounts to watch (usernames, no '@'). Personal accounts cannot be read.
-# PLACEHOLDER: replace with the Mangalagiri weavers, boutiques and brands you want to track.
+# Public Instagram accounts to watch (usernames, no '@'): the accounts mission_blue_horizon follows.
+# Business Discovery reads only Business/Creator accounts; personal ones are skipped with a warning.
 INSTAGRAM_WATCHLIST = [
-    "apoorva.online",
+    "dlhandlooms.mangalagiri", "mangalagiricottons_backup", "dlhandlooms.oldmangalagiri",
+    "prashantihandlooms06", "mkcollections.sarees", "mangalagiriweavers",
+    "cnrhandloomschillapalli", "dlhandlooms.tenaliroad", "vandanahandlooms",
+    "mangalagiricottons", "handlooms.swarnasarees", "cnr_handlooms",
+    "goli.handlooms", "mangalagirisyamaladevihandloom", "vvrhandlooms",
+    "rrhandlooms_mangalagiri", "lakshmisarees_1957_", "nandam_handlooms",
+    "vvr_mangalagirihandlooms_vizag", "ramesh_handlooms_", "vastradara_handlooms",
+    "gokula_handlooms__official", "smh.cvr.handlooms", "poojitha_handlooms_official_",
+    "ande_ramaswamy_handlooms", "mangalagiri_ramuhandlooms", "maguvafabrics",
+    "siri_handlooms_mangalagiri", "balaji_handlooms_", "jk_handloooms_mangalagiri_",
+    "gouthamhandloomhouse", "varahihandlooms", "pattusareesbysai",
+    "kallamkalpana", "bnr.handlooms", "mbr_handlooms_mangalagiri",
+    "sahasra_handlooms_1967", "cmrhandlooms_", "kk_handlooms_mangalagiri",
+    "spln_handlooms_mangalagiri", "labelsujana", "usha_saree_mandir",
+    "goliveeraswamyhandlooms", "jyoshna_handlooms", "houseofdhaara_threadmeetsstyle",
+    "samskruthi_sarees",
 ]
 
 # Free-text queries used on YouTube.
