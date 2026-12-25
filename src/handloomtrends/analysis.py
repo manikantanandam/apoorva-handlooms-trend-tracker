@@ -7,8 +7,10 @@ from functools import lru_cache
 import pandas as pd
 
 from . import trends as trends_mod
-from .config import ATTRIBUTES, PLATFORMS, EXCLUDE_KEYWORDS, HANDLOOM_KEYWORDS, RELEVANCE_KEYWORDS
+from .config import (ATTRIBUTES, CATEGORY_ORDER, COLOUR_PARTS, COMBOS, EXCLUDE_KEYWORDS, HANDLOOM_KEYWORDS,
+                     PHRASE_STOPWORDS, PLATFORMS, RELEVANCE_KEYWORDS)
 
+MAX_PER_POST = 3  # combos only use posts that name at most this many values of a category
 W_LIKE, W_COMMENT, W_SHARE, W_VIEW = 1, 3, 5, 0.02  # a comment or share is stronger intent than a like
 
 
@@ -25,11 +27,66 @@ def _pattern(word: str) -> re.Pattern:
     return re.compile(rf"\b{re.escape(word)}(?:s\b|(?=sar[ei]e?)|\b)")
 
 
+# "zari border" / "zari pallu" name a style, not a colour, so zari is excluded when reading the colour of a part.
+_COLOUR_WORDS = {w: name for name, words in ATTRIBUTES["colour"].items() for w in words if w != "zari"}
+_PART_COLOUR = {
+    part: re.compile(rf"\b({'|'.join(sorted(map(re.escape, _COLOUR_WORDS), key=len, reverse=True))})\s+(?:colou?r\s+)?{part}\b")
+    for part in COLOUR_PARTS}
+_PHRASE = re.compile(rf"\b([a-z]{{3,}})\s+({'|'.join(COLOUR_PARTS)})\b")
+
+
 def tag(text: str) -> dict[str, list[str]]:
     text = text.lower()
     out = {cat: [name for name, words in names.items() if any(_pattern(w).search(text) for w in words)]
            for cat, names in ATTRIBUTES.items()}
+    for part, rx in _PART_COLOUR.items():  # "maroon border", "yellow colour pallu"
+        out[f"{part} colour"] = sorted({_COLOUR_WORDS[m.group(1)] for m in rx.finditer(text)})
     return out
+
+
+def phrases(df: pd.DataFrame, top: int = 12) -> dict[str, list[dict]]:
+    """What people actually write before "border", "pallu" and "body", e.g. "gap border": finds styles the tag
+    dictionary does not know yet."""
+    found: dict[tuple[str, str], list[float]] = {}
+    for r, eng in zip(df[["title", "caption", "top_comments"]].astype(str).itertuples(index=False), df["engagement"]):
+        seen = {(m.group(2), m.group(1)) for m in _PHRASE.finditer(" ".join(r).lower())
+                if m.group(1) not in PHRASE_STOPWORDS}
+        for key in seen:
+            found.setdefault(key, []).append(eng)
+    out: dict[str, list[dict]] = {part: [] for part in COLOUR_PARTS}
+    for (part, word), engs in found.items():
+        out[part].append({"phrase": f"{word} {part}", "posts": len(engs), "engagement": round(sum(engs))})
+    for rows in out.values():
+        rows.sort(key=lambda r: (r["posts"], r["engagement"]), reverse=True)
+    return {part: rows[:top] for part, rows in out.items()}
+
+
+def combos(cur: pd.DataFrame, prev: pd.DataFrame, top: int = 8) -> list[dict]:
+    """Which values of one category go with which of another, e.g. body x border, ranked by engagement."""
+    def agg(df: pd.DataFrame, a: str, b: str) -> dict[tuple[str, str], list[float]]:
+        out: dict[tuple[str, str], list[float]] = {}
+        for tags, eng in zip(df["tags"], df["engagement"]):
+            xs, ys = tags.get(a, []), tags.get(b, [])
+            if len(xs) > MAX_PER_POST or len(ys) > MAX_PER_POST:  # a catalogue post listing every style pairs nothing
+                continue
+            for x in xs:
+                for y in ys:
+                    out.setdefault((x, y), []).append(eng)
+        return out
+
+    result = []
+    for a, b in COMBOS:
+        c, p = agg(cur, a, b), agg(prev, a, b)
+        rows = []
+        for (x, y), engs in c.items():
+            peng = sum(p.get((x, y), []))
+            eng = sum(engs)
+            rows.append({"a": x, "b": y, "posts": len(engs), "engagement": round(eng),
+                         "change_pct": round((eng - peng) / peng * 100) if peng else None})
+        if rows:
+            rows.sort(key=lambda r: (r["engagement"], r["posts"]), reverse=True)
+            result.append({"pair": f"{a} × {b}", "a": a, "b": b, "rows": rows[:top]})
+    return result
 
 
 def is_relevant(text: str) -> bool:
@@ -65,11 +122,11 @@ def trends(cur: pd.DataFrame, prev: pd.DataFrame) -> dict[str, list[dict]]:
         return {k: (len(v), float(sum(v))) for k, v in out.items()}
 
     c, p = agg(cur), agg(prev)
-    result: dict[str, list[dict]] = {cat: [] for cat in ATTRIBUTES}
+    result: dict[str, list[dict]] = {cat: [] for cat in CATEGORY_ORDER}
     for (cat, name), (n, eng) in c.items():
         pn, peng = p.get((cat, name), (0, 0.0))
         change = round((eng - peng) / peng * 100) if peng else None  # None = new, no prior week
-        result[cat].append({"name": name, "posts": n, "engagement": round(eng), "prev_posts": pn,
+        result.setdefault(cat, []).append({"name": name, "posts": n, "engagement": round(eng), "prev_posts": pn,
                             "prev_engagement": round(peng), "change_pct": change})
     for rows in result.values():
         rows.sort(key=lambda r: r["engagement"], reverse=True)
@@ -95,6 +152,8 @@ def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24, root=t
         "platforms": platforms, "expected_platforms": PLATFORMS,
         "top_designs": _cards(cur.sort_values(["score", "engagement"], ascending=False).head(top)),
         "attributes": trends(cur, prev),
+        "coverage": {cat: int(sum(1 for t in cur["tags"] if t.get(cat))) for cat in CATEGORY_ORDER},
+        "combos": combos(cur, prev), "phrases": phrases(cur),
         "search_interest": trends_mod.summarize(as_of, root),
     }
 

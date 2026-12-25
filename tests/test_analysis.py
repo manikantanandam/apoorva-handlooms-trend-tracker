@@ -17,7 +17,7 @@ def post(pid, days_ago, text, likes=10, comments=0, platform="youtube"):
 def test_tag_finds_product_fabric_colour_motif():
     t = analysis.tag("Red Mangalagiri cotton saree with Nizam border")
     assert t["product"] == ["Saree"] and t["fabric"] == ["Mangalagiri cotton"]
-    assert t["colour"] == ["Red"] and t["motif"] == ["Nizam border"]
+    assert t["colour"] == ["Red"] and t["border"] == ["Nizam border"]
 
 
 def test_journal_keeps_latest_snapshot_and_window(tmp_path):
@@ -172,3 +172,30 @@ def test_summary_has_search_series_expected_platforms_and_timestamp(tmp_path):
     s = analysis.summarize(journal.load(14, TODAY, tmp_path / "j"), TODAY, root=tmp_path / "t")
     assert s["expected_platforms"] == ["youtube", "instagram"] and set(s["platforms"]) == {"youtube"}
     assert s["search_interest"][0]["series"] == [float(v) for v in range(14)]
+
+
+def test_part_colours_border_body_pallu_and_phrases():
+    text = "Maroon border with yellow colour pallu, plain body, gap border, zari pallu and tassels"
+    t = analysis.tag(text)
+    assert t["border colour"] == ["Red"] and t["pallu colour"] == ["Yellow"] and t["body colour"] == []
+    assert t["border"] == ["Gap border"] and t["body"] == ["Plain body"]
+    assert set(t["pallu"]) == {"Zari / rich pallu", "Tassels"}
+
+
+def test_combos_and_phrases_and_coverage(tmp_path):
+    journal.save([post("a", 1, "Mangalagiri handloom cotton saree nizam border zari pallu", likes=100),
+                  post("b", 2, "Mangalagiri handloom pattu saree nizam border zari pallu", likes=50),
+                  post("c", 9, "Mangalagiri handloom cotton saree nizam border zari pallu", likes=40),
+                  post("d", 2, "Mangalagiri handloom cotton saree", likes=5)], TODAY, tmp_path)
+    s = analysis.summarize(journal.load(14, TODAY, tmp_path), TODAY, root=tmp_path / "none")
+    row = next(c for c in s["combos"] if c["pair"] == "border × pallu")["rows"][0]
+    assert (row["a"], row["b"], row["posts"], row["engagement"], row["change_pct"]) == ("Nizam border", "Zari / rich pallu", 2, 150, 275)
+    assert s["phrases"]["border"][0]["phrase"] == "nizam border" and s["phrases"]["border"][0]["posts"] == 2
+    assert s["coverage"]["border"] == 2 and s["posts"] == 3
+
+
+def test_catalogue_posts_do_not_create_combinations(tmp_path):
+    journal.save([post("a", 1, "Mangalagiri handloom saree: nizam border, gap border, temple border, thread border, zari pallu")],
+                 TODAY, tmp_path)
+    s = analysis.summarize(journal.load(14, TODAY, tmp_path), TODAY, root=tmp_path / "none")
+    assert not any(c["pair"] == "border × pallu" for c in s["combos"])

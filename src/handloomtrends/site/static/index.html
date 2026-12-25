@@ -19,7 +19,7 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .card a{color:var(--fg);text-decoration:none}.tag{display:inline-block;background:var(--line);border-radius:4px;padding:0 6px;margin:2px 2px 0 0;font-size:11px}
 .stats{display:flex;gap:12px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
 .stat b{display:block;font-size:20px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-.up{color:#2e7d32}.dn{color:#c62828}.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;height:320px}
+.up{color:#2e7d32}.dn{color:#c62828}.phr{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.phr table td:last-child,.phr table th:last-child{text-align:right}.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;height:320px}
 </style>
 </head>
 <body><main>
@@ -30,7 +30,11 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 <div class="stats" id="stats"></div>
 <h2>Top designs this week</h2><p class="mut" id="note"></p><div class="grid" id="designs"></div>
 <h2>Trending attributes</h2>
-<nav id="cats"></nav><div class="chart"><canvas id="chart"></canvas></div><table id="tbl"></table>
+<nav id="cats"></nav><div class="chart"><canvas id="chart"></canvas></div><p class="mut" id="cov"></p><table id="tbl"></table>
+<h2>Popular combinations</h2><p class="mut">Which styles appear together, ranked by engagement. Only posts that describe both are counted.</p>
+<nav id="pairs"></nav><table id="combo"></table>
+<h2>Phrases people use</h2><p class="mut">Wording found before "border", "pallu" and "body" in posts, including styles not in the tag list.</p>
+<div class="phr" id="phr"></div>
 <h2>Search interest (Google Trends, India)</h2>
 <p class="mut">Daily interest relative to "mangalagiri" (= 100), last 7 days vs the 7 before. Narrower searches (pattu, dress material) are too rare for Google Trends to measure.</p>
 <table id="srch"></table>
@@ -38,7 +42,7 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 </main>
 <script>
 const $=id=>document.getElementById(id),n=x=>x.toLocaleString("en-IN");
-let S,plat="all",cat=null,chart;
+let S,plat="all",cat=null,pair=0,chart;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function tabs(el,items,cur,set){el.innerHTML="";items.forEach(i=>{const b=document.createElement("button");b.textContent=i;
  b.className=i===cur?"on":"";b.onclick=()=>{set(i);render()};el.append(b)})}
@@ -60,7 +64,7 @@ function render(){
  $("designs").innerHTML=list.map(d=>`<div class="card"><a href="${esc(d.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(d.thumbnail)}" alt=""></a><div class="b">
   <b>${esc(d.platform)}</b> · score ${d.score}<br>${esc(d.title||d.caption)}<br><span class="mut">♥ ${n(d.likes)} · 💬 ${n(d.comments)}${d.shares?` · ↗ ${n(d.shares)}`:""}${d.views?` · ▶ ${n(d.views)}`:""}</span><br>
   ${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`).join("")||(noData?"":'<p class="mut">No posts yet.</p>');
- const rows=S.attributes[cat];
+ const rows=S.attributes[cat]||[];
  chart&&chart.destroy();
  chart=new Chart($("chart"),{type:"bar",data:{labels:rows.map(r=>r.name),datasets:[
   {label:"This week",data:rows.map(r=>r.engagement),backgroundColor:"#a23b2a"},
@@ -69,6 +73,12 @@ function render(){
  $("tbl").innerHTML="<tr><th>"+cat+"</th><th>Posts</th><th>Engagement</th><th>vs last week</th></tr>"+rows.map(r=>
   `<tr><td>${esc(r.name)}</td><td>${r.posts}</td><td>${n(r.engagement)}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"new":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
 
+ $("cov").textContent=`${S.coverage?S.coverage[cat]:0} of ${S.posts} posts describe a ${cat}. The rest do not say, so they are not counted.`;
+ const cb=S.combos||[];pair=Math.min(pair,Math.max(cb.length-1,0));
+ tabs($("pairs"),cb.map(c=>c.pair),(cb[pair]||{}).pair,v=>pair=cb.findIndex(c=>c.pair===v));
+ $("combo").innerHTML=cb.length?`<tr><th>${esc(cb[pair].a)}</th><th>${esc(cb[pair].b)}</th><th>Posts</th><th>Engagement</th><th>vs last week</th></tr>`+cb[pair].rows.map(r=>
+  `<tr><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${r.posts}</td><td>${n(r.engagement)}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"new":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join(""):"<tr><td>No combinations yet: no post describes two of these together.</td></tr>";
+ $("phr").innerHTML=Object.entries(S.phrases||{}).map(([k,v])=>`<table><tr><th>Before "${k}"</th><th>Posts</th></tr>`+(v.map(r=>`<tr><td>${esc(r.phrase)}</td><td>${r.posts}</td></tr>`).join("")||"<tr><td>None yet</td></tr>")+"</table>").join("");
  $("srch").innerHTML="<tr><th>Search term</th><th>Trend</th><th>Interest</th><th>Previous</th><th>Change</th></tr>"+(S.search_interest||[]).map(r=>
   `<tr><td>${esc(r.keyword)}</td><td>${spark(r.series)}</td><td>${r.current}</td><td>${r.prev??"–"}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"–":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
 }
