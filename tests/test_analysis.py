@@ -39,3 +39,15 @@ def test_shares_outweigh_likes():
                        {"likes": 0, "comments": 0, "shares": 3, "views": 0}])
     e = analysis.engagement(df)
     assert e[1] > e[0]
+
+
+def test_short_words_need_word_boundaries():
+    assert analysis.tag("Tired of the same old sarees?")["colour"] == []
+    assert analysis.tag("#redsaree look")["colour"] == ["Red"]
+    assert analysis.tag("Greenery and tribe")["colour"] == []
+
+
+def test_blend_is_not_plain_silk_or_cotton():
+    assert analysis.tag("Silk cotton saree")["fabric"] == ["Silk cotton"]
+    assert analysis.tag("Pure cotton saree")["fabric"] == ["Pure cotton"]
+    assert analysis.tag("Tussar silk saree")["fabric"] == ["Tussar"]
