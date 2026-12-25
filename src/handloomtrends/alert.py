@@ -10,7 +10,7 @@ def format_card(summary: dict) -> str:
     lines = [f"Mangalagiri trends, 7 days to {summary['as_of']} ({summary['posts']} posts)"]
     for name, p in summary["platforms"].items():
         lines.append(f"{name}: {p['posts']} posts, {p['likes']} likes, {p['comments']} comments, {p['shares']} shares")
-    for cat in ("product", "fabric", "colour", "motif"):
+    for cat in ("fabric", "colour", "body", "border", "pallu"):
         top = summary["attributes"].get(cat, [])[:3]
         if top:
             lines.append(f"Top {cat}: " + ", ".join(

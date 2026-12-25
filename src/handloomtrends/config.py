@@ -66,14 +66,52 @@ ATTRIBUTES: dict[str, dict[str, list[str]]] = {
         "White": ["white", "off-white", "cream", "ivory"], "Grey": ["grey", "gray", "silver"],
         "Gold": ["gold", "golden", "zari"],
     },
-    "motif": {
-        "Nizam border": ["nizam border", "nizam"], "Temple border": ["temple border", "temple"],
-        "Zari border": ["zari border", "zari"], "Checks": ["checks", "check", "checked"],
-        "Stripes": ["stripes", "striped", "stripe"], "Peacock": ["peacock", "mayil"],
-        "Floral": ["floral", "flower", "butta", "buta"], "Paisley": ["paisley", "mango motif", "kalga"],
+    "border": {
+        "Nizam border": ["nizam border", "nizam"], "Gap border": ["gap border"],
+        "Temple border": ["temple border", "temple"], "Zari border": ["zari border", "gold border", "silver border"],
+        "Thread border": ["thread border", "thread weaving border"], "Contrast border": ["contrast border"],
+        "Small border": ["small border", "thin border", "narrow border"],
+        "Wide border": ["big border", "wide border", "broad border", "heavy border", "rich border"],
+        "Double border": ["double border"], "Checks border": ["checks border", "check border"],
+        "Kanchi border": ["kanchi border"], "Pochampally border": ["pochampally border", "pochampalli border"],
+        "Gadwal border": ["gadwal border"], "Patola border": ["patola border"],
+        "Peacock border": ["peacock border", "peacock work border"], "Printed border": ["printed border"],
+        "No border": ["no border", "without border", "borderless", "plain border"],
+    },
+    "body": {
+        "Plain body": ["plain body", "plain saree", "plain cotton", "solid colour", "solid color"],
+        "Checks": ["checks", "check body", "checked", "check saree"],
+        "Stripes": ["stripes", "striped", "stripe body"],
+        "Butta / buti": ["butta", "buta", "buti", "booti"],
         "Ikat": ["ikat", "ikkat"], "Kalamkari": ["kalamkari"],
+        "Printed": ["digital print", "block print", "printed body", "patola print"],
+        "Jacquard / self design": ["jacquard", "self design", "self weave"],
+    },
+    "pallu": {
+        "Plain pallu": ["plain pallu"], "Zari / rich pallu": ["zari pallu", "rich pallu", "heavy pallu", "big pallu"],
+        "Contrast pallu": ["contrast pallu"], "Butta pallu": ["butta pallu", "buta pallu"],
+        "Stripes pallu": ["stripe pallu", "stripes pallu"], "Checks pallu": ["checks pallu"],
+        "Tassels": ["tassel", "tassels", "kuchu"], "Peacock pallu": ["peacock pallu"],
+        "Kalamkari pallu": ["kalamkari pallu"], "Ikat pallu": ["ikat pallu"], "Patola pallu": ["patola pallu"],
+        "Traditional pallu": ["traditional pallu"],
+    },
+    "motif": {
+        "Peacock": ["peacock", "mayil"], "Floral": ["floral", "flower"], "Paisley": ["paisley", "mango motif", "kalga"],
+        "Geometric": ["geometric"],
     },
 }
+
+# Colour of a specific part, found from phrases like "maroon border" or "yellow colour pallu".
+COLOUR_PARTS = ["body", "border", "pallu"]
+# Category order on the dashboard and in the alert card.
+CATEGORY_ORDER = ["product", "fabric", "colour", "body colour", "body", "border colour", "border",
+                  "pallu colour", "pallu", "motif"]
+# Pairs of categories whose combinations are reported ("which border goes with which body").
+COMBOS = [("body", "border"), ("border", "pallu"), ("body", "pallu"), ("fabric", "border"), ("colour", "border")]
+# Words ignored when listing the phrases people use before "border", "pallu" or "body".
+PHRASE_STOPWORDS = ["the", "and", "with", "for", "our", "your", "new", "this", "that", "its", "has", "have", "from",
+                    "all", "any", "one", "two", "get", "see", "in", "of", "to", "on", "a", "an", "is", "are", "or",
+                    "at", "by", "we", "you", "it", "as", "no", "per", "each", "every", "same"]
 
 # Google Trends (search interest in India), relative to ANCHOR (= 100). Searches for the narrower terms (pattu,
 # cotton, dress material) are too rare to register on Google Trends, so only terms with measurable volume are listed.
