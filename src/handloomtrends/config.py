@@ -1,10 +1,14 @@
 """Search terms and the attribute dictionary used to tag designs from post text.
 
-Scope: Mangalagiri sarees and dress materials, in Mangalagiri cotton and Mangalagiri pattu.
+Scope: handloom Mangalagiri sarees and dress materials, in Mangalagiri cotton and Mangalagiri pattu.
 """
 
 # Only posts mentioning one of these (title, caption or comments) are kept. Includes common misspellings.
-RELEVANCE_KEYWORDS = ["mangalagiri", "mangalgiri", "managalagiri", "mangalagri", "mangalagiri"]
+RELEVANCE_KEYWORDS = ["mangalagiri", "mangalgiri", "managalagiri", "mangalagri"]
+
+# Handloom only: a post must also mention one of these, and none of EXCLUDE_KEYWORDS (power loom / machine made).
+HANDLOOM_KEYWORDS = ["handloom", "hand loom", "hand-loom", "handwoven", "hand woven", "hand-woven"]
+EXCLUDE_KEYWORDS = ["powerloom", "power loom", "power-loom", "machine made", "machine-made"]
 
 # Public Instagram Business/Creator accounts to watch (usernames, no '@'). Personal accounts cannot be read.
 # PLACEHOLDER: replace with the Mangalagiri weavers, boutiques and brands you want to track.
@@ -14,9 +18,9 @@ INSTAGRAM_WATCHLIST = [
 
 # Free-text queries used on YouTube.
 YOUTUBE_QUERIES = [
-    "mangalagiri saree", "mangalagiri cotton saree", "mangalagiri pattu saree",
-    "mangalagiri dress material", "mangalagiri cotton dress material", "mangalagiri pattu dress material",
-    "mangalagiri handloom", "mangalagiri nizam border saree",
+    "mangalagiri handloom saree", "mangalagiri handloom cotton saree", "mangalagiri handloom pattu saree",
+    "mangalagiri handloom dress material", "mangalagiri handloom cotton dress material",
+    "mangalagiri handloom pattu dress material", "mangalagiri handloom nizam border saree", "mangalagiri handloom",
 ]
 
 # Facebook has no public search; list the Page IDs to follow (needs Page Public Content Access).

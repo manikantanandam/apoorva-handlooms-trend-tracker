@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Daily scanner of Mangalagiri saree and dress-material (cotton and pattu) design trends on Instagram, YouTube and Facebook, modelled on `../ai-stock-market` (Python + uv, CSV journal committed by CI, static dashboard on GitHub Pages at manikantanandam.github.io/apoorva-handlooms-trend-tracker).
+Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu) design trends on Instagram, YouTube and Facebook, modelled on `../ai-stock-market` (Python + uv, CSV journal committed by CI, static dashboard on GitHub Pages at manikantanandam.github.io/apoorva-handlooms-trend-tracker).
 
 ## Commands
 
@@ -18,7 +18,7 @@ Daily scanner of Mangalagiri saree and dress-material (cotton and pattu) design 
 
 - `collectors/`: one module per platform returning `models.Post` rows. API limits shape the design: Instagram uses Business Discovery on `config.INSTAGRAM_WATCHLIST` (public Business/Creator accounts only; likes and comment counts, no comment text, views or shares; hashtag search needs Meta review, so it is not used; needs `IG_USER_ID` and a 60-day `IG_ACCESS_TOKEN`); YouTube has no shares; Facebook has no public search (only listed Pages in `config.FACEBOOK_PAGES`, needs Page Public Content Access).
 - `journal.py`: one CSV per scan day; `load(days)` keeps each post's latest snapshot posted within the window.
-- `analysis.py`: keeps only posts mentioning Mangalagiri (`config.RELEVANCE_KEYWORDS`, applied at collection and again when summarising), tags them from text using `config.ATTRIBUTES` (product, fabric, colour, motif), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
+- `analysis.py`: keeps only posts mentioning Mangalagiri and handloom, and not power loom/machine made (`config.RELEVANCE_KEYWORDS`, `HANDLOOM_KEYWORDS`, `EXCLUDE_KEYWORDS`; applied at collection and again when summarising), tags them from text using `config.ATTRIBUTES` (product, fabric, colour, motif), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
 - `site/`: `build` writes `data/summary.json` next to `static/index.html` (Chart.js from cdnjs, no build step).
 - Workflows: `daily-scan.yml` (scan, alert, PR with journal), `pages.yml` (deploy on push to main), `tests.yml`.
 
