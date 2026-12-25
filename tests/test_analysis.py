@@ -28,8 +28,8 @@ def test_journal_keeps_latest_snapshot_and_window(tmp_path):
 
 
 def test_trends_compare_with_previous_week(tmp_path):
-    journal.save([post("a", 1, "Mangalagiri cotton saree", likes=200), post("b", 9, "Mangalagiri cotton saree", likes=100),
-                  post("c", 2, "Mangalagiri pattu dress material", likes=40),
+    journal.save([post("a", 1, "Mangalagiri handloom cotton saree", likes=200), post("b", 9, "Mangalagiri handloom cotton saree", likes=100),
+                  post("c", 2, "Mangalagiri handloom pattu dress material", likes=40),
                   post("x", 2, "Kanchipuram silk saree", likes=999)], TODAY, tmp_path)
     s = analysis.summarize(journal.load(14, TODAY, tmp_path), TODAY)
     fabric = {r["name"]: r for r in s["attributes"]["fabric"]}
@@ -61,8 +61,12 @@ def test_short_words_need_word_boundaries():
     assert analysis.tag("Greenery and tribe")["colour"] == []
 
 
-def test_only_mangalagiri_posts_are_relevant():
-    assert analysis.is_relevant("New Managalagiri pattu saree") and not analysis.is_relevant("Kanchipuram silk")
+def test_only_mangalagiri_handloom_posts_are_relevant():
+    assert analysis.is_relevant("New Managalagiri handloom pattu saree")
+    assert analysis.is_relevant("Mangalagiri hand-woven cotton dress material")
+    assert not analysis.is_relevant("Handloom Kanchipuram silk")  # not Mangalagiri
+    assert not analysis.is_relevant("Mangalagiri cotton saree")  # not stated as handloom
+    assert not analysis.is_relevant("Mangalagiri powerloom handloom look saree")  # power loom
 
 
 def test_dress_material_and_pattu_tags():
@@ -75,7 +79,7 @@ def test_instagram_business_discovery_parsing_and_window():
     from handloomtrends.collectors import instagram
 
     body = {"business_discovery": {"username": "brand", "media": {"data": [
-        {"id": "1", "caption": "Red Mangalagiri cotton saree", "timestamp": "2026-12-24T10:00:00+0000",
+        {"id": "1", "caption": "Red Mangalagiri handloom cotton saree", "timestamp": "2026-12-24T10:00:00+0000",
          "permalink": "https://instagram.com/p/1", "like_count": 40, "comments_count": 3, "media_url": "m"},
         {"id": "2", "timestamp": "2026-11-01T10:00:00+0000", "like_count": 9, "comments_count": 0},
     ]}}}

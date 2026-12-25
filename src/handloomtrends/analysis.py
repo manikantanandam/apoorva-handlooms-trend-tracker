@@ -7,7 +7,7 @@ from functools import lru_cache
 import pandas as pd
 
 from . import trends as trends_mod
-from .config import ATTRIBUTES, RELEVANCE_KEYWORDS
+from .config import ATTRIBUTES, EXCLUDE_KEYWORDS, HANDLOOM_KEYWORDS, RELEVANCE_KEYWORDS
 
 W_LIKE, W_COMMENT, W_SHARE, W_VIEW = 1, 3, 5, 0.02  # a comment or share is stronger intent than a like
 
@@ -34,7 +34,8 @@ def tag(text: str) -> dict[str, list[str]]:
 
 def is_relevant(text: str) -> bool:
     text = text.lower()
-    return any(k in text for k in RELEVANCE_KEYWORDS)
+    return (any(k in text for k in RELEVANCE_KEYWORDS) and any(k in text for k in HANDLOOM_KEYWORDS)
+            and not any(k in text for k in EXCLUDE_KEYWORDS))
 
 
 def only_relevant(df: pd.DataFrame) -> pd.DataFrame:
