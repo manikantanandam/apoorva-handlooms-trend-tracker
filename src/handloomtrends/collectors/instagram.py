@@ -42,6 +42,17 @@ def fetch(client: httpx.Client, uid: str, token: str, username: str, since: date
     return posts
 
 
+def _why(exc: Exception) -> str:
+    """Meta's own error message (never the URL, which carries the access token)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        try:
+            err = exc.response.json()["error"]
+            return f"{exc.response.status_code} {err.get('message', '')[:200]} (code {err.get('code')}/{err.get('error_subcode')})"
+        except (ValueError, KeyError):
+            return str(exc.response.status_code)
+    return repr(exc)
+
+
 def _parse_ts(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00").replace("+0000", "+00:00"))
 
@@ -80,11 +91,11 @@ def collect(since: datetime, env) -> list[Post]:
                 for p in fetch(c, uid, token, username, since):
                     posts.setdefault(p.url or p.post_id, p)
             except (httpx.HTTPStatusError, KeyError) as exc:  # not a professional account, renamed, or token expired
-                log.warning("instagram @%s skipped: %s", username, exc)
+                log.warning("instagram @%s skipped: %s", username, _why(exc))
         for tag in INSTAGRAM_HASHTAGS:
             try:
                 for p in fetch_hashtag(c, uid, token, tag, since):
                     posts.setdefault(p.url or p.post_id, p)
             except (httpx.HTTPStatusError, KeyError) as exc:
-                log.warning("instagram #%s skipped: %s", tag, exc)
+                log.warning("instagram #%s skipped: %s", tag, _why(exc))
     return list(posts.values())
