@@ -16,7 +16,7 @@ Daily scanner of handloom saree design trends on Instagram, YouTube and Facebook
 
 ## Architecture (`src/handloomtrends/`)
 
-- `collectors/`: one module per platform returning `models.Post` rows. API limits shape the design: Instagram `recent_media` covers only 24h (so the daily journal builds the 7-day window), has no comment text, views or shares, and allows 30 hashtags per 7 days; YouTube has no shares; Facebook has no public search (only listed Pages in `config.FACEBOOK_PAGES`, needs Page Public Content Access).
+- `collectors/`: one module per platform returning `models.Post` rows. API limits shape the design: Instagram uses Business Discovery on `config.INSTAGRAM_WATCHLIST` (public Business/Creator accounts only; likes and comment counts, no comment text, views or shares; hashtag search needs Meta review, so it is not used; needs `IG_USER_ID` and a 60-day `IG_ACCESS_TOKEN`); YouTube has no shares; Facebook has no public search (only listed Pages in `config.FACEBOOK_PAGES`, needs Page Public Content Access).
 - `journal.py`: one CSV per scan day; `load(days)` keeps each post's latest snapshot posted within the window.
 - `analysis.py`: tags posts from text using `config.ATTRIBUTES` (weave, colour, motif, fabric), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
 - `site/`: `build` writes `data/summary.json` next to `static/index.html` (Chart.js from cdnjs, no build step).

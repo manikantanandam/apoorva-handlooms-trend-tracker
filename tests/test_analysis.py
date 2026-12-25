@@ -62,3 +62,18 @@ def test_blend_is_not_plain_silk_or_cotton():
     assert analysis.tag("Silk cotton saree")["fabric"] == ["Silk cotton"]
     assert analysis.tag("Pure cotton saree")["fabric"] == ["Pure cotton"]
     assert analysis.tag("Tussar silk saree")["fabric"] == ["Tussar"]
+
+
+def test_instagram_business_discovery_parsing_and_window():
+    import httpx
+    from handloomtrends.collectors import instagram
+
+    body = {"business_discovery": {"username": "brand", "media": {"data": [
+        {"id": "1", "caption": "Red ikat saree", "timestamp": "2026-12-24T10:00:00+0000",
+         "permalink": "https://instagram.com/p/1", "like_count": 40, "comments_count": 3, "media_url": "m"},
+        {"id": "2", "timestamp": "2026-11-01T10:00:00+0000", "like_count": 9, "comments_count": 0},
+    ]}}}
+    client = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json=body)))
+    posts = instagram.fetch(client, "uid", "tok", "brand", datetime(2026, 12, 18, tzinfo=timezone.utc))
+    assert [(p.post_id, p.likes, p.comments, p.author, p.query) for p in posts] == [("1", 40, 3, "brand", "@brand")]
+    assert analysis.tag(posts[0].caption)["weave"] == ["Pochampally ikat"]
