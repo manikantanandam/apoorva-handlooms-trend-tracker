@@ -161,3 +161,14 @@ def test_instagram_token_warning_when_token_is_fully_expired():
         500, json={"error": {"message": "temporary", "code": 2}})))
     assert "INVALID" in alert.instagram_token_warning({"IG_ACCESS_TOKEN": "t"}, expired)
     assert alert.instagram_token_warning({"IG_ACCESS_TOKEN": "t"}, other) is None  # an outage is not an alarm
+
+
+def test_summary_has_search_series_expected_platforms_and_timestamp(tmp_path):
+    from handloomtrends import trends
+    from handloomtrends.site import build
+    days = [f"2026-12-{d:02d}" for d in range(1, 15)]
+    trends.save(pd.DataFrame({"date": days, "keyword": "mangalagiri saree", "value": range(14)}), TODAY, tmp_path / "t")
+    journal.save([post("a", 1, "Mangalagiri handloom saree")], TODAY, tmp_path / "j")
+    s = analysis.summarize(journal.load(14, TODAY, tmp_path / "j"), TODAY, root=tmp_path / "t")
+    assert s["expected_platforms"] == ["youtube", "instagram"] and set(s["platforms"]) == {"youtube"}
+    assert s["search_interest"][0]["series"] == [float(v) for v in range(14)]
