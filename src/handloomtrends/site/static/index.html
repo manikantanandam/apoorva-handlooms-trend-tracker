@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Handloom Trend Tracker</title>
+<title>Mangalagiri Trend Tracker</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{--bg:#faf7f2;--fg:#2b2118;--mut:#7a6a5a;--card:#fff;--line:#e6dccd;--acc:#a23b2a}
@@ -23,7 +23,8 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 </style>
 </head>
 <body><main>
-<h1>Handloom Trend Tracker</h1>
+<h1>Mangalagiri Trend Tracker</h1>
+<p class="mut">Sarees and dress materials in Mangalagiri cotton and pattu</p>
 <p class="mut" id="sub">Loading…</p>
 <nav id="tabs"></nav>
 <div class="stats" id="stats"></div>
@@ -31,18 +32,19 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 <h2>Trending attributes</h2>
 <nav id="cats"></nav><div class="chart"><canvas id="chart"></canvas></div><table id="tbl"></table>
 <h2>Search interest (Google Trends, India)</h2>
-<p class="mut">Daily interest relative to "handloom saree" (= 100), last 7 days vs the 7 before.</p>
+<p class="mut">Daily interest relative to "mangalagiri" (= 100), last 7 days vs the 7 before. Narrower searches (pattu, dress material) are too rare for Google Trends to measure.</p>
 <table id="srch"></table>
 <p class="mut">Engagement = likes + 3×comments + 5×shares + 0.02×views. Score ranks a post within its own platform. Instagram hashtag data has no comment text, views or shares; YouTube has no shares.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id),n=x=>x.toLocaleString("en-IN");
-let S,plat="all",cat="weave",chart;
+let S,plat="all",cat=null,chart;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function tabs(el,items,cur,set){el.innerHTML="";items.forEach(i=>{const b=document.createElement("button");b.textContent=i;
  b.className=i===cur?"on":"";b.onclick=()=>{set(i);render()};el.append(b)})}
 function render(){
  tabs($("tabs"),["all",...Object.keys(S.platforms)],plat,v=>plat=v);
+ cat=cat||Object.keys(S.attributes)[0];
  tabs($("cats"),Object.keys(S.attributes),cat,v=>cat=v);
  const P=plat==="all"?null:S.platforms[plat];
  const sum=k=>P?P[k]:Object.values(S.platforms).reduce((a,p)=>a+p[k],0);

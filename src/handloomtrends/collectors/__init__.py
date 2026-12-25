@@ -3,6 +3,7 @@ import os
 from datetime import datetime
 
 from ..models import Post
+from ..config import RELEVANCE_KEYWORDS
 from . import facebook, instagram, youtube
 
 log = logging.getLogger("handloom")
@@ -21,6 +22,7 @@ def collect_all(since: datetime, platforms: list[str] | None = None) -> list[Pos
         except Exception as exc:  # one platform failing must not lose the others
             log.warning("%s failed: %s", name, exc)
             continue
-        log.info("%s: %d posts", name, len(got))
+        got = [p for p in got if any(k in " ".join([p.title, p.caption, p.top_comments]).lower() for k in RELEVANCE_KEYWORDS)]
+        log.info("%s: %d Mangalagiri posts", name, len(got))
         posts += got
     return posts
