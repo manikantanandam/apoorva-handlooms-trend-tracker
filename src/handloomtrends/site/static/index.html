@@ -30,6 +30,9 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 <h2>Top designs this week</h2><div class="grid" id="designs"></div>
 <h2>Trending attributes</h2>
 <nav id="cats"></nav><div class="chart"><canvas id="chart"></canvas></div><table id="tbl"></table>
+<h2>Search interest (Google Trends, India)</h2>
+<p class="mut">Daily interest relative to "handloom saree" (= 100), last 7 days vs the 7 before.</p>
+<table id="srch"></table>
 <p class="mut">Engagement = likes + 3×comments + 5×shares + 0.02×views. Score ranks a post within its own platform. Instagram hashtag data has no comment text, views or shares; YouTube has no shares.</p>
 </main>
 <script>
@@ -56,6 +59,9 @@ function render(){
   options:{maintainAspectRatio:false,scales:{y:{title:{display:true,text:"Engagement"}}}}});
  $("tbl").innerHTML="<tr><th>"+cat+"</th><th>Posts</th><th>Engagement</th><th>vs last week</th></tr>"+rows.map(r=>
   `<tr><td>${esc(r.name)}</td><td>${r.posts}</td><td>${n(r.engagement)}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"new":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
+
+ $("srch").innerHTML="<tr><th>Search term</th><th>Interest</th><th>Previous</th><th>Change</th></tr>"+(S.search_interest||[]).map(r=>
+  `<tr><td>${esc(r.keyword)}</td><td>${r.current}</td><td>${r.prev??"–"}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"–":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
 }
 fetch("data/summary.json").then(r=>r.json()).then(s=>{S=s;$("sub").textContent=`Last 7 days to ${s.as_of} · ${s.posts} posts`;render()})
  .catch(()=>$("sub").textContent="No data yet. Run a scan first.");

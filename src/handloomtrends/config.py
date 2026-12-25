@@ -57,3 +57,12 @@ ATTRIBUTES: dict[str, dict[str, list[str]]] = {
         "Linen": ["linen"],
     },
 }
+
+# Google Trends (search interest in India). Compared against ANCHOR in every batch of 4 so levels are comparable.
+TREND_ANCHOR = "handloom saree"
+TREND_KEYWORDS = [
+    "pochampally saree", "kanchipuram saree", "banarasi saree", "gadwal saree",
+    "narayanpet saree", "venkatagiri saree", "mangalagiri saree", "uppada saree",
+    "dharmavaram saree", "chanderi saree", "maheshwari saree", "jamdani saree",
+    "khadi saree", "linen saree", "ikat saree", "kota doria saree",
+]

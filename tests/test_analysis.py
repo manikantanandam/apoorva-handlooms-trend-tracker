@@ -41,6 +41,17 @@ def test_shares_outweigh_likes():
     assert e[1] > e[0]
 
 
+def test_trends_normalise_to_anchor_and_summarise(tmp_path):
+    from handloomtrends import trends
+    raw = pd.DataFrame({"anchor": [50.0, 50.0], "kw": [25.0, 50.0]})
+    assert list(trends.normalise(raw, "anchor")["kw"]) == [50.0, 100.0]
+    days = [f"2026-12-{d:02d}" for d in range(1, 15)]
+    df = pd.DataFrame({"date": days, "keyword": "kw", "value": [10.0] * 7 + [20.0] * 7})
+    trends.save(df, TODAY, tmp_path)
+    (row,) = trends.summarize(TODAY, tmp_path)
+    assert row["current"] == 20.0 and row["change_pct"] == 100
+
+
 def test_short_words_need_word_boundaries():
     assert analysis.tag("Tired of the same old sarees?")["colour"] == []
     assert analysis.tag("#redsaree look")["colour"] == ["Red"]

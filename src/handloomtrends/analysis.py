@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import pandas as pd
 
+from . import trends as trends_mod
 from .config import ATTRIBUTES
 
 W_LIKE, W_COMMENT, W_SHARE, W_VIEW = 1, 3, 5, 0.02  # a comment or share is stronger intent than a like
@@ -67,7 +68,7 @@ def trends(cur: pd.DataFrame, prev: pd.DataFrame) -> dict[str, list[dict]]:
     return result
 
 
-def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24) -> dict:
+def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24, root=trends_mod.JOURNAL) -> dict:
     """df: journal.load(14). First 7 days (by posted_at) is the current window, the 7 before it the baseline."""
     as_of = as_of or datetime.now(timezone.utc).date()
     df = prepare(df)
@@ -86,6 +87,7 @@ def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24) -> dic
         "platforms": platforms,
         "top_designs": _cards(cur.sort_values(["score", "engagement"], ascending=False).head(top)),
         "attributes": trends(cur, prev),
+        "search_interest": trends_mod.summarize(as_of, root),
     }
 
 

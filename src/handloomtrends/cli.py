@@ -4,7 +4,7 @@ from pathlib import Path
 
 import typer
 
-from . import alert as alert_mod, analysis, journal
+from . import alert as alert_mod, analysis, journal, trends
 from .collectors import collect_all
 from .site import build
 
@@ -20,6 +20,10 @@ def scan(platform: list[str] = typer.Option(None, help="Limit to youtube, instag
     posts = collect_all(now - timedelta(days=days), platform)
     path = journal.save(posts, now.date())
     typer.echo(f"{len(posts)} posts -> {path}")
+    if not platform:  # Google Trends is its own source, skipped when scanning a single platform
+        t = trends.fetch()
+        if len(t):
+            typer.echo(f"{t['keyword'].nunique()} search terms -> {trends.save(t, now.date())}")
 
 
 @app.command()
