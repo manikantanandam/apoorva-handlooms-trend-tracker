@@ -7,7 +7,7 @@ from functools import lru_cache
 import pandas as pd
 
 from . import trends as trends_mod
-from .config import ATTRIBUTES, EXCLUDE_KEYWORDS, HANDLOOM_KEYWORDS, RELEVANCE_KEYWORDS
+from .config import ATTRIBUTES, PLATFORMS, EXCLUDE_KEYWORDS, HANDLOOM_KEYWORDS, RELEVANCE_KEYWORDS
 
 W_LIKE, W_COMMENT, W_SHARE, W_VIEW = 1, 3, 5, 0.02  # a comment or share is stronger intent than a like
 
@@ -92,7 +92,7 @@ def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24, root=t
         }
     return {
         "as_of": as_of.isoformat(), "window_days": 7, "posts": len(cur),
-        "platforms": platforms,
+        "platforms": platforms, "expected_platforms": PLATFORMS,
         "top_designs": _cards(cur.sort_values(["score", "engagement"], ascending=False).head(top)),
         "attributes": trends(cur, prev),
         "search_interest": trends_mod.summarize(as_of, root),

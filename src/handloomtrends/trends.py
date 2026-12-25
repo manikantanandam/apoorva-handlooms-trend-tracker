@@ -67,7 +67,8 @@ def summarize(as_of: date, root: Path = JOURNAL) -> list[dict]:
         cur = g[g["date"].isin(cur_days)]["value"].mean()
         prev = g[g["date"].isin(prev_days)]["value"].mean()
         change = round((cur - prev) / prev * 100) if prev and prev == prev else None
-        rows.append({"keyword": kw, "current": round(float(cur), 1),
+        series = [round(float(v), 1) for v in g.sort_values("date")["value"].tail(14)]
+        rows.append({"keyword": kw, "series": series, "current": round(float(cur), 1),
                      "prev": None if prev != prev else round(float(prev), 1),
                      "change_pct": change})
     return sorted(rows, key=lambda r: r["current"], reverse=True)

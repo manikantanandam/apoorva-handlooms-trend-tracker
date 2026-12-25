@@ -82,3 +82,6 @@ TREND_KEYWORDS = [
     "mangalagiri saree", "mangalagiri sarees", "mangalagiri cotton saree",
     "mangalagiri silk saree", "mangalagiri pattu", "mangalagiri cotton",
 ]
+
+# Platforms shown on the dashboard even when they returned nothing, so a gap is visible.
+PLATFORMS = ["youtube", "instagram"]
