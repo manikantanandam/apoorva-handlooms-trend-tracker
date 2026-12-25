@@ -87,3 +87,20 @@ def test_instagram_business_discovery_parsing_and_window():
     posts = instagram.fetch(client, "uid", "tok", "brand", datetime(2026, 12, 18, tzinfo=timezone.utc))
     assert [(p.post_id, p.likes, p.comments, p.author, p.query) for p in posts] == [("1", 40, 3, "brand", "@brand")]
     assert analysis.tag(posts[0].caption)["fabric"] == ["Mangalagiri cotton"]
+
+
+def test_instagram_hashtag_search_collects_and_filters_by_window():
+    import httpx
+    from handloomtrends.collectors import instagram
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("ig_hashtag_search"):
+            return httpx.Response(200, json={"data": [{"id": "H1"}]})
+        return httpx.Response(200, json={"data": [
+            {"id": "m1", "caption": "Mangalagiri handloom pattu saree", "timestamp": "2026-12-25T09:00:00+0000",
+             "permalink": "https://instagram.com/p/m1", "like_count": 20, "comments_count": 1},
+            {"id": "old", "timestamp": "2026-10-01T09:00:00+0000", "like_count": 5, "comments_count": 0}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    posts = instagram.fetch_hashtag(client, "uid", "tok", "mangalagirisarees", datetime(2026, 12, 18, tzinfo=timezone.utc))
+    assert {p.post_id for p in posts} == {"m1"} and posts[0].query == "#mangalagirisarees" and posts[0].likes == 20

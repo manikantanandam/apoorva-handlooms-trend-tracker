@@ -10,6 +10,13 @@ RELEVANCE_KEYWORDS = ["mangalagiri", "mangalgiri", "managalagiri", "mangalagri"]
 HANDLOOM_KEYWORDS = ["handloom", "hand loom", "hand-loom", "handwoven", "hand woven", "hand-woven"]
 EXCLUDE_KEYWORDS = ["powerloom", "power loom", "power-loom", "machine made", "machine-made"]
 
+# Instagram hashtags (no '#') searched through hashtag search. The API allows 30 unique hashtags per rolling 7 days.
+INSTAGRAM_HASHTAGS = [
+    "mangalagirisarees", "mangalagirisaree", "mangalagirihandloom", "mangalagirihandlooms",
+    "mangalagirihandloomsarees", "mangalagiricotton", "mangalagiricottonsarees", "mangalagiripattu",
+    "mangalagiripattusarees", "mangalagiridressmaterial", "mangalagiridressmaterials", "mangalagirifabrics",
+]
+
 # Public Instagram accounts to watch (usernames, no '@'): the accounts mission_blue_horizon follows.
 # Business Discovery reads only Business/Creator accounts; personal ones are skipped with a warning.
 INSTAGRAM_WATCHLIST = [
