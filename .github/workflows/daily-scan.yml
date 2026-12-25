@@ -1,5 +1,5 @@
 # Collects posts once a day (Instagram's recent_media only reaches back 24h, so the
-# journal builds the 7-day window) and opens a PR with the snapshot; merge it on GitHub.
+# journal builds the 7-day window), opens a PR with the snapshot, merges it and redeploys Pages.
 # Secrets: YOUTUBE_API_KEY, IG_USER_ID, IG_ACCESS_TOKEN, FB_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 name: Daily scan
 on:
@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write  # to dispatch the Pages workflow after merging
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -44,3 +45,7 @@ jobs:
           git commit -m "Journal $(date -u +%F)"
           git push origin "$b"
           gh pr create --title "Journal $(date -u +%F)" --body "Daily scan snapshot." --base main --head "$b"
+          # Journal PRs only touch data files, so the workflow merges its own. A merge made with the workflow
+          # token does not trigger the Pages workflow, so dispatch it explicitly.
+          gh pr merge "$b" --squash --delete-branch
+          gh workflow run pages.yml --ref main
