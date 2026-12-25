@@ -7,7 +7,7 @@ from functools import lru_cache
 import pandas as pd
 
 from . import trends as trends_mod
-from .config import ATTRIBUTES
+from .config import ATTRIBUTES, RELEVANCE_KEYWORDS
 
 W_LIKE, W_COMMENT, W_SHARE, W_VIEW = 1, 3, 5, 0.02  # a comment or share is stronger intent than a like
 
@@ -29,12 +29,19 @@ def tag(text: str) -> dict[str, list[str]]:
     text = text.lower()
     out = {cat: [name for name, words in names.items() if any(_pattern(w).search(text) for w in words)]
            for cat, names in ATTRIBUTES.items()}
-    fabric = out["fabric"]
-    if "Silk cotton" in fabric:  # the blend is not also plain silk or plain cotton
-        out["fabric"] = ["Silk cotton"]
-    elif "Tussar" in fabric:
-        out["fabric"] = [f for f in fabric if f != "Silk"]
     return out
+
+
+def is_relevant(text: str) -> bool:
+    text = text.lower()
+    return any(k in text for k in RELEVANCE_KEYWORDS)
+
+
+def only_relevant(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df
+    text = df[["title", "caption", "top_comments"]].astype(str).agg(" ".join, axis=1)
+    return df[text.map(is_relevant)].reset_index(drop=True)
 
 
 def prepare(df: pd.DataFrame) -> pd.DataFrame:
@@ -71,7 +78,7 @@ def trends(cur: pd.DataFrame, prev: pd.DataFrame) -> dict[str, list[dict]]:
 def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24, root=trends_mod.JOURNAL) -> dict:
     """df: journal.load(14). First 7 days (by posted_at) is the current window, the 7 before it the baseline."""
     as_of = as_of or datetime.now(timezone.utc).date()
-    df = prepare(df)
+    df = prepare(only_relevant(df))
     posted = pd.to_datetime(df["posted_at"], utc=True, errors="coerce")
     cut = pd.Timestamp(as_of - timedelta(days=6), tz="UTC")
     cur, prev = df[posted >= cut], df[posted < cut]

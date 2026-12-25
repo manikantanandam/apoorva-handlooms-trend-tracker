@@ -1,16 +1,22 @@
-"""Search terms and the attribute dictionary used to tag designs from post text."""
+"""Search terms and the attribute dictionary used to tag designs from post text.
+
+Scope: Mangalagiri sarees and dress materials, in Mangalagiri cotton and Mangalagiri pattu.
+"""
+
+# Only posts mentioning one of these (title, caption or comments) are kept. Includes common misspellings.
+RELEVANCE_KEYWORDS = ["mangalagiri", "mangalgiri", "managalagiri", "mangalagri", "mangalagiri"]
 
 # Public Instagram Business/Creator accounts to watch (usernames, no '@'). Personal accounts cannot be read.
-# PLACEHOLDER: replace with the handloom brands, weavers and boutiques you want to track.
+# PLACEHOLDER: replace with the Mangalagiri weavers, boutiques and brands you want to track.
 INSTAGRAM_WATCHLIST = [
     "apoorva.online",
 ]
 
 # Free-text queries used on YouTube.
 YOUTUBE_QUERIES = [
-    "handloom saree", "handloom saree collection", "pochampally ikat saree",
-    "handloom cotton saree new designs", "kanchipuram handloom silk saree",
-    "gadwal narayanpet venkatagiri saree",
+    "mangalagiri saree", "mangalagiri cotton saree", "mangalagiri pattu saree",
+    "mangalagiri dress material", "mangalagiri cotton dress material", "mangalagiri pattu dress material",
+    "mangalagiri handloom", "mangalagiri nizam border saree",
 ]
 
 # Facebook has no public search; list the Page IDs to follow (needs Page Public Content Access).
@@ -18,23 +24,13 @@ FACEBOOK_PAGES: list[str] = []
 
 # Attribute dictionary: category -> canonical name -> keywords found in lowercased text.
 ATTRIBUTES: dict[str, dict[str, list[str]]] = {
-    "weave": {
-        "Pochampally ikat": ["pochampally", "pochampalli", "ikat", "ikkat"],
-        "Kanchipuram": ["kanchipuram", "kanjivaram", "kanjeevaram"],
-        "Banarasi": ["banarasi", "banaras", "benarasi"],
-        "Gadwal": ["gadwal"],
-        "Narayanpet": ["narayanpet", "narayanpeth"],
-        "Venkatagiri": ["venkatagiri"],
-        "Mangalagiri": ["mangalagiri"],
-        "Uppada": ["uppada"],
-        "Dharmavaram": ["dharmavaram"],
-        "Chanderi": ["chanderi"],
-        "Maheshwari": ["maheshwari"],
-        "Jamdani": ["jamdani"],
-        "Kota doria": ["kota doria", "kotadoria"],
-        "Khadi": ["khadi"],
-        "Linen": ["linen"],
-        "Mul cotton": ["mul mul", "mulmul", "mul cotton"],
+    "product": {
+        "Saree": ["saree", "sari"],
+        "Dress material": ["dress material", "salwar material", "churidar material", "kurta material", "unstitched"],
+    },
+    "fabric": {
+        "Mangalagiri cotton": ["cotton"],
+        "Mangalagiri pattu": ["pattu", "silk"],
     },
     "colour": {
         "Red": ["red", "maroon", "crimson"], "Green": ["green", "emerald", "olive"],
@@ -45,22 +41,18 @@ ATTRIBUTES: dict[str, dict[str, list[str]]] = {
         "Gold": ["gold", "golden", "zari"],
     },
     "motif": {
-        "Temple border": ["temple border", "temple"], "Peacock": ["peacock", "mayil"],
-        "Floral": ["floral", "flower", "butta", "buta"], "Geometric": ["geometric", "checks", "check", "stripes", "striped"],
-        "Paisley": ["paisley", "mango motif", "kalga"], "Tribal": ["tribal", "madhubani", "kalamkari"],
-    },
-    "fabric": {
-        "Pure cotton": ["cotton"], "Silk": ["silk", "pattu"],
-        "Silk cotton": ["silk cotton", "silk-cotton", "cotton silk"], "Tussar": ["tussar", "tasar"],
-        "Linen": ["linen"],
+        "Nizam border": ["nizam border", "nizam"], "Temple border": ["temple border", "temple"],
+        "Zari border": ["zari border", "zari"], "Checks": ["checks", "check", "checked"],
+        "Stripes": ["stripes", "striped", "stripe"], "Peacock": ["peacock", "mayil"],
+        "Floral": ["floral", "flower", "butta", "buta"], "Paisley": ["paisley", "mango motif", "kalga"],
+        "Ikat": ["ikat", "ikkat"], "Kalamkari": ["kalamkari"],
     },
 }
 
-# Google Trends (search interest in India). Compared against ANCHOR in every batch of 4 so levels are comparable.
-TREND_ANCHOR = "handloom saree"
+# Google Trends (search interest in India), relative to ANCHOR (= 100). Searches for the narrower terms (pattu,
+# cotton, dress material) are too rare to register on Google Trends, so only terms with measurable volume are listed.
+TREND_ANCHOR = "mangalagiri"
 TREND_KEYWORDS = [
-    "pochampally saree", "kanchipuram saree", "banarasi saree", "gadwal saree",
-    "narayanpet saree", "venkatagiri saree", "mangalagiri saree", "uppada saree",
-    "dharmavaram saree", "chanderi saree", "maheshwari saree", "jamdani saree",
-    "khadi saree", "linen saree", "ikat saree", "kota doria saree",
+    "mangalagiri saree", "mangalagiri sarees", "mangalagiri cotton saree",
+    "mangalagiri silk saree", "mangalagiri pattu", "mangalagiri cotton",
 ]

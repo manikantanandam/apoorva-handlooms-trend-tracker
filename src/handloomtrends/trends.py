@@ -59,6 +59,7 @@ def summarize(as_of: date, root: Path = JOURNAL) -> list[dict]:
     if not files:
         return []
     df = pd.read_csv(files[-1])
+    df = df[df["keyword"].isin(TREND_KEYWORDS)]  # ignore terms from before the scope changed
     days = sorted(df["date"].unique())
     cur_days, prev_days = days[-7:], days[-14:-7]
     rows = []
