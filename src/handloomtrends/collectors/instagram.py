@@ -1,20 +1,24 @@
-"""Instagram Graph API Business Discovery. Needs IG_USER_ID (the connected professional account) and IG_ACCESS_TOKEN.
+"""Instagram Graph API. Needs IG_USER_ID (the connected professional account) and IG_ACCESS_TOKEN.
 
-Reads the public media of other Business/Creator accounts (config.INSTAGRAM_WATCHLIST): likes, comment counts and
-captions. Hashtag search is not used: it needs Instagram Public Content Access, which Meta grants only after review.
-Not available through this API: comment text, views and reshares. Personal accounts cannot be read.
+Two sources, merged by permalink:
+- Business Discovery: public media of the Business/Creator accounts in config.INSTAGRAM_WATCHLIST.
+- Hashtag search over config.INSTAGRAM_HASHTAGS (the app has the Instagram Public Content Access feature in
+  development mode). `recent_media` only reaches back 24h, so the daily journal builds the 7-day window;
+  `top_media` adds the most popular posts. At most 30 unique hashtags per rolling 7 days.
+Both give likes and comment counts and captions. Not available: comment text, views and reshares.
 """
 import logging
 from datetime import datetime, timezone
 
 import httpx
 
-from ..config import INSTAGRAM_WATCHLIST
+from ..config import INSTAGRAM_HASHTAGS, INSTAGRAM_WATCHLIST
 from ..models import Post
 
 log = logging.getLogger("handloom")
 API = "https://graph.facebook.com/v21.0"
 MEDIA_FIELDS = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count"
+HASHTAG_FIELDS = "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count"
 LIMIT = 50  # most recent posts per account; enough to cover 7 days for any normal posting rate
 
 
@@ -25,7 +29,7 @@ def fetch(client: httpx.Client, uid: str, token: str, username: str, since: date
     found = r.json()["business_discovery"]
     posts = []
     for m in found.get("media", {}).get("data", []):
-        posted = datetime.fromisoformat(m["timestamp"].replace("Z", "+00:00").replace("+0000", "+00:00"))
+        posted = _parse_ts(m["timestamp"])
         if posted < since.astimezone(timezone.utc):
             continue
         posts.append(Post(
@@ -38,15 +42,49 @@ def fetch(client: httpx.Client, uid: str, token: str, username: str, since: date
     return posts
 
 
+def _parse_ts(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00").replace("+0000", "+00:00"))
+
+
+def fetch_hashtag(client: httpx.Client, uid: str, token: str, tag: str, since: datetime) -> list[Post]:
+    r = client.get(f"{API}/ig_hashtag_search", params={"user_id": uid, "q": tag, "access_token": token})
+    r.raise_for_status()
+    found = r.json().get("data") or []
+    if not found:
+        return []
+    posts = []
+    for edge in ("recent_media", "top_media"):
+        r = client.get(f"{API}/{found[0]['id']}/{edge}", params={
+            "user_id": uid, "fields": HASHTAG_FIELDS, "limit": LIMIT, "access_token": token})
+        r.raise_for_status()
+        for m in r.json().get("data", []):
+            if _parse_ts(m["timestamp"]) < since.astimezone(timezone.utc):
+                continue
+            posts.append(Post(
+                platform="instagram", post_id=m["id"], url=m.get("permalink", ""),
+                caption=m.get("caption", "")[:500], posted_at=_parse_ts(m["timestamp"]).isoformat(),
+                thumbnail=m.get("media_url", ""), likes=int(m.get("like_count", 0)),
+                comments=int(m.get("comments_count", 0)), query=f"#{tag}",
+            ))
+    return posts
+
+
 def collect(since: datetime, env) -> list[Post]:
     uid, token = env.get("IG_USER_ID"), env.get("IG_ACCESS_TOKEN")
     if not (uid and token):
         return []
-    posts: list[Post] = []
+    posts: dict[str, Post] = {}  # keyed by permalink: the same post can come from several sources
     with httpx.Client(timeout=30) as c:
         for username in INSTAGRAM_WATCHLIST:
             try:
-                posts += fetch(c, uid, token, username, since)
+                for p in fetch(c, uid, token, username, since):
+                    posts.setdefault(p.url or p.post_id, p)
             except (httpx.HTTPStatusError, KeyError) as exc:  # not a professional account, renamed, or token expired
                 log.warning("instagram @%s skipped: %s", username, exc)
-    return posts
+        for tag in INSTAGRAM_HASHTAGS:
+            try:
+                for p in fetch_hashtag(c, uid, token, tag, since):
+                    posts.setdefault(p.url or p.post_id, p)
+            except (httpx.HTTPStatusError, KeyError) as exc:
+                log.warning("instagram #%s skipped: %s", tag, exc)
+    return list(posts.values())
