@@ -230,3 +230,22 @@ def test_snapshots_append_every_scan(tmp_path):
     h = journal.history(root=tmp_path)
     assert list(h["views"]) == [10, 25] and h["scanned_at"].nunique() == 2
     assert journal.history(["zzz"], tmp_path).empty
+
+
+def test_instagram_refresh_updates_top_posts_and_skips_failures(monkeypatch):
+    import httpx
+    from handloomtrends.collectors import instagram
+    from handloomtrends.models import Post
+
+    def get(self, url, params=None, **kw):
+        if url.endswith("/bad"):
+            return httpx.Response(400, json={"error": {"code": 10}}, request=httpx.Request("GET", url))
+        return httpx.Response(200, json={"like_count": 50, "comments_count": 7}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.Client, "get", get)
+    posts = [Post(platform="instagram", post_id="ok", likes=5, query="#saree"),
+             Post(platform="instagram", post_id="bad", likes=4, query="#saree"),
+             Post(platform="instagram", post_id="low", likes=1, query="#saree")]
+    out = instagram.refresh_stats(posts, {"IG_USER_ID": "u", "IG_ACCESS_TOKEN": "t"}, top=2)
+    assert [(p.post_id, p.likes, p.comments) for p in out] == [("ok", 50, 7)]  # "bad" refused, "low" not in the top 2
+    assert instagram.refresh_stats(posts, {}) == []

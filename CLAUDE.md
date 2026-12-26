@@ -9,7 +9,7 @@ Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu
 ## Commands
 
 - Setup: `uv sync`; tests: `uv run pytest` (offline, synthetic posts); single test: `uv run pytest tests/test_analysis.py::test_tag_finds_weave_and_colour`
-- `uv run handloom scan [--platform youtube] [--pulse]`: collects posts, writes `journal/days/<date>.csv`; `--pulse` is the light 3-hourly scan (new posts of the last 3h from `config.PULSE_YOUTUBE_QUERIES` and Instagram, plus fresh YouTube counts for the week's videos)
+- `uv run handloom scan [--platform youtube] [--pulse]`: collects posts, writes `journal/days/<date>.csv`; `--pulse` is the light 3-hourly scan (new posts of the last 3h from `config.PULSE_YOUTUBE_QUERIES` and Instagram, plus fresh counts for the week's YouTube videos and the 20 most-engaged Instagram posts)
 - `uv run handloom report` / `alert [--dry-run] [--png card.png]`: 7-day summary card (alert sends it to Telegram as an image rendered by headless Chrome in `card.py`, as text if Chrome is missing)
 - `uv run handloom site [--out site]`: builds the dashboard from the journal; serve with `python -m http.server -d site`
 - Secrets (env): `YOUTUBE_API_KEY`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `FB_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. A platform without its secret is skipped.
