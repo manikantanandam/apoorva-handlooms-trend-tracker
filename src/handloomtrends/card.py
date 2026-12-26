@@ -238,6 +238,102 @@ def period_png(period: dict) -> tuple[bytes, str] | None:
         return None
 
 
+def _stack(items: list[tuple[str, dict]], unit: str = "", height: int = 84) -> str:
+    """Stacked bars per platform as inline SVG: items are (label, {platform: value}), newest last."""
+    if not items or not any(sum(v.values()) for _, v in items):
+        return '<p class="meta">Nothing recorded in this range yet.</p>'
+    w, gap = 520, 6
+    bw = (w - gap * (len(items) - 1)) / len(items)
+    top = max(sum(v.values()) for _, v in items) or 1
+    out = f'<svg viewBox="0 0 {w} {height + 38}" width="100%">'
+    for i, (label, v) in enumerate(items):
+        x, y = i * (bw + gap), height
+        for p in PLATFORM_STYLE:
+            h = v.get(p, 0) / top * (height - 14)
+            if h > 0:
+                y -= h
+                out += f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="3" fill="{PLATFORM_STYLE[p][1]}"/>'
+        total = sum(v.values())
+        if total:
+            out += f'<text x="{x + bw / 2:.1f}" y="{y - 4:.1f}" text-anchor="middle" font-size="11" fill="#2b1a14">{total:,}{unit}</text>'
+        out += (f'<text x="{x + bw / 2:.1f}" y="{height + 15}" text-anchor="middle" font-size="10" fill="#7a6358">'
+                f'{html.escape(label)}</text>')
+    legend = "".join(f'<tspan fill="{c}">● </tspan><tspan fill="#7a6358">{n}   </tspan>' for n, (_, c) in PLATFORM_STYLE.items())
+    return out + f'<text x="0" y="{height + 32}" font-size="10">{legend}</text></svg>'
+
+
+def _clock(iso: str, day: bool = False) -> str:
+    t = _ist(iso)
+    return f"{t:%d %b}" if day else f"{t:%H:%M}"
+
+
+def history_html(hist: dict) -> str:
+    """Activity over time: new posts per day and per 3-hour slot, growth between scans, best hours to post."""
+    e = html.escape
+    first = _ist(hist["first_post"])
+    head = (f'<div class="head"><small>History · trends over time</small><h1>Day by day, slot by slot</h1>'
+            f'<p>Posts since {first:%d %b} · {len({s["t"] for s in hist["scans"]})} scans recorded · IST</p></div>'
+            if first else '<div class="head"><small>History</small><h1>No history yet</h1></div>')
+    days = [(_clock(r["t"], True), r["posts"]) for r in hist["new_by_day"][-7:]]
+    slots = [(_clock(r["t"]), r["posts"]) for r in hist["new_by_slot"][-8:]]
+    growth: dict[str, dict] = {}
+    for r in hist["growth"][-12:]:
+        growth.setdefault(r["t"], {})[r["platform"]] = r["engagement"]
+    grow = [(_clock(t), v) for t, v in list(growth.items())[-8:]]
+    body = head + _section("New posts · last 7 days", "#7a1f2b", _stack(days))
+    body += _section("New posts · last 24 hours, per 3-hour slot (IST)", "#a8323f", _stack(slots))
+    body += _section("Growth gained between scans (engagement)", "#c9822b", _stack(grow))
+    good = [h for h in hist["hours"] if h["posts"] >= 3]
+    best = sorted(good, key=lambda h: h["avg_engagement"], reverse=True)[:3]
+    if best:
+        tags = "".join(f'<span class="tag">{h["hour"]:02d}:00 <em>{h["avg_engagement"]:,}</em> avg · {h["posts"]} posts</span>'
+                       for h in best)
+        body += _section("Best hours to post (IST)", "#2f6f6b", f'<div class="tags">{tags}</div>')
+    return _page(body)
+
+
+def _spark(values: list[int], w: int = 120, h: int = 26) -> str:
+    top = max(values, default=0) or 1
+    step = w / max(len(values) - 1, 1)
+    pts = " ".join(f"{i * step:.1f},{h - 3 - v / top * (h - 6):.1f}" for i, v in enumerate(values))
+    return (f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}"><polyline points="{pts}" fill="none" stroke="#a8323f" '
+            f'stroke-width="2" stroke-linejoin="round"/></svg>')
+
+
+def styles_history_html(hist: dict) -> str | None:
+    """Each category's top styles as posts-per-day sparklines, with the last 3 days against the 3 before."""
+    e = html.escape
+    days = hist["style_days"][-7:]
+    body = (f'<div class="head"><small>History · style trends</small><h1>How styles moved</h1>'
+            f'<p>Posts per day, {_clock(days[0], True)} – {_clock(days[-1], True)}</p></div>') if days else ""
+    shown = False
+    for cat, label, colour in STYLE_GROUPS:
+        rows = ""
+        for name, series in list(hist["styles"].get(cat, {}).items())[:3]:
+            series = series[-7:]
+            last, prev = sum(series[-3:]), sum(series[-6:-3])
+            change = round((last - prev) / prev * 100) if prev else None
+            rows += (f'<div class="plat"><div><b class="name">{e(name)}</b><div class="meta">{sum(series)} posts in 7 days</div></div>'
+                     f'{_spark(series)}{_chip(change)}</div>')
+        if rows:
+            shown = True
+            body += _section(label, colour, rows)
+    return _page(body) if shown else None
+
+
+def history_pngs(hist: dict) -> list[tuple[bytes, str]]:
+    pages = [(history_html(hist), "📜 <b>History</b> · posts per day, 3-hour slots, growth between scans, best hours"),
+             (styles_history_html(hist), "📈 <b>Style trends</b> · posts per day for the top styles")]
+    out = []
+    try:
+        for page, cap in pages:
+            if page:
+                out.append((render(page), cap))
+    except Exception as err:
+        print(f"history cards skipped: {type(err).__name__}: {err}")
+    return out
+
+
 def caption(summary: dict) -> str:
     return f"🧵 <b>Point in time</b> · 7 days to {html.escape(summary['as_of'])} · {summary['posts']} posts"
 
