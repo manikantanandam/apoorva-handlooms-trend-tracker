@@ -4,86 +4,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mangalagiri Trend Tracker</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<style>
-:root{--bg:#faf7f2;--fg:#2b2118;--mut:#7a6a5a;--card:#fff;--line:#e6dccd;--acc:#a23b2a}
-@media(prefers-color-scheme:dark){:root{--bg:#1c1713;--fg:#f0e8dc;--mut:#a89a88;--card:#262019;--line:#3a3128;--acc:#e0795f}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:16px}h1{margin:.2em 0}h2{margin-top:1.8em}
-.mut{color:var(--mut)}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
-button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
-.card img{width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}.card .b{padding:10px;font-size:13px}
-.card a{color:var(--fg);text-decoration:none}.tag{display:inline-block;background:var(--line);border-radius:4px;padding:0 6px;margin:2px 2px 0 0;font-size:11px}
-.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
-.stat b{display:block;font-size:20px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-.up{color:#2e7d32}.dn{color:#c62828}.phr{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.phr table td:last-child,.phr table th:last-child{text-align:right}.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;height:320px}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-<body><main>
-<h1>Mangalagiri Trend Tracker</h1>
-<p class="mut">Handloom sarees and dress materials in Mangalagiri cotton and pattu</p>
-<p class="mut" id="sub">Loading…</p>
-<nav id="tabs"></nav>
-<div class="stats" id="stats"></div>
-<h2>Top designs this week</h2><p class="mut" id="note"></p><div class="grid" id="designs"></div>
-<h2>Trending attributes</h2>
-<nav id="cats"></nav><div class="chart"><canvas id="chart"></canvas></div><p class="mut" id="cov"></p><table id="tbl"></table>
-<h2>Popular combinations</h2><p class="mut">Which styles appear together, ranked by engagement. Only posts that describe both are counted.</p>
-<nav id="pairs"></nav><table id="combo"></table>
-<h2>Phrases people use</h2><p class="mut">Wording found before "border", "pallu" and "body" in posts, including styles not in the tag list.</p>
-<div class="phr" id="phr"></div>
-<h2>Search interest (Google Trends, India)</h2>
-<p class="mut">Daily interest relative to "mangalagiri" (= 100), last 7 days vs the 7 before. Narrower searches (pattu, dress material) are too rare for Google Trends to measure.</p>
-<table id="srch"></table>
-<p class="mut">Engagement = likes + 3×comments + 5×shares + 0.02×views. Score ranks a post within its own platform. Instagram hashtag data has no comment text, views or shares; YouTube has no shares.</p>
+<body><nav class="top"><b>🧵 Mangalagiri Trends</b><a href="./" class="on">Overview</a><a href="designs.html">Top designs</a></nav><main>
+<section class="hero">
+ <h1>🧵 Mangalagiri Trend Tracker</h1>
+ <p>Handloom sarees and dress materials in Mangalagiri cotton and pattu</p>
+ <p id="sub" style="font-size:13px">Loading…</p>
+ <div class="chips" id="plats"></div>
+</section>
+<div class="kpis" id="kpis"></div>
+
+<div class="look">
+ <div class="win" id="win"></div>
+ <div class="insights" id="insights"></div>
+</div>
+
+<h2>🎨 Style atlas</h2>
+<p class="sub">Every attribute at a glance. Bars show this week's engagement, the tick marks last week, the chip shows the change.</p>
+<div class="key"><span><i style="background:var(--bar)"></i>this week</span><span><i style="background:var(--prev);width:4px;height:12px"></i>last week</span></div>
+<div class="atlas" id="atlas"></div>
+
+<h2>🤝 Popular combinations</h2>
+<p class="sub">Styles that appear together, ranked by engagement. Only posts describing both are counted.</p>
+<div class="combos" id="combos"></div>
+
+<h2>💬 Phrases people use</h2>
+<p class="sub">Wording found before "border", "pallu" and "body", including styles not in the tag list. Bigger means more posts.</p>
+<div class="atlas" id="phr"></div>
+
+<h2>🔎 Search interest</h2>
+<p class="sub">Google Trends, India: daily interest relative to "mangalagiri" (= 100), last 7 days vs the 7 before. Narrower searches are too rare to measure.</p>
+<div class="search" id="srch"></div>
+
+<p class="note">Engagement = likes + 3×comments + 5×shares + 0.02×views. Score ranks a post within its own platform. Instagram hashtag data has no comment text, views or shares; YouTube has no shares.</p>
 </main>
 <script>
-const $=id=>document.getElementById(id),n=x=>x.toLocaleString("en-IN");
-let S,plat="all",cat=null,pair=0,chart;
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function tabs(el,items,cur,set){el.innerHTML="";items.forEach(i=>{const b=document.createElement("button");b.textContent=i;
- b.className=i===cur?"on":"";b.onclick=()=>{set(i);render()};el.append(b)})}
-function spark(v){if(!v||v.length<2)return"";const w=90,h=22,max=Math.max(...v,1e-9),min=Math.min(...v);
- const pts=v.map((y,i)=>`${(i/(v.length-1)*w).toFixed(1)},${(h-2-(y-min)/((max-min)||1)*(h-4)).toFixed(1)}`).join(" ");
- return`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="1.5"/></svg>`}
-function render(){
- const names=[...new Set([...(S.expected_platforms||[]),...Object.keys(S.platforms)])];
- tabs($("tabs"),["all",...names],plat,v=>plat=v);
- cat=cat||Object.keys(S.attributes)[0];
- tabs($("cats"),Object.keys(S.attributes),cat,v=>cat=v);
- const empty={posts:0,views:0,likes:0,comments:0,shares:0,top:[]};
- const P=plat==="all"?null:(S.platforms[plat]||empty);
- const noData=P&&!P.posts;
- const sum=k=>P?P[k]:Object.values(S.platforms).reduce((a,p)=>a+p[k],0);
- $("stats").innerHTML=["posts","views","likes","comments","shares"].map(k=>`<div class="stat"><span class="mut">${k}</span><b>${n(sum(k))}</b></div>`).join("");
- const list=(P?P.top:S.top_designs);
- $("note").textContent=noData?`No ${plat} posts in the last 7 days. The source may be rate-limited, unconfigured, or simply quiet.`:"";
- $("designs").innerHTML=list.map(d=>`<div class="card"><a href="${esc(d.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(d.thumbnail)}" alt=""></a><div class="b">
-  <b>${esc(d.platform)}</b> · score ${d.score}<br>${esc(d.title||d.caption)}<br><span class="mut">♥ ${n(d.likes)} · 💬 ${n(d.comments)}${d.shares?` · ↗ ${n(d.shares)}`:""}${d.views?` · ▶ ${n(d.views)}`:""}</span><br>
-  ${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`).join("")||(noData?"":'<p class="mut">No posts yet.</p>');
- const rows=S.attributes[cat]||[];
- chart&&chart.destroy();
- chart=new Chart($("chart"),{type:"bar",data:{labels:rows.map(r=>r.name),datasets:[
-  {label:"This week",data:rows.map(r=>r.engagement),backgroundColor:"#a23b2a"},
-  {label:"Previous week",data:rows.map(r=>r.prev_engagement),backgroundColor:"#c9b79c"}]},
-  options:{maintainAspectRatio:false,scales:{y:{title:{display:true,text:"Engagement"}}}}});
- $("tbl").innerHTML="<tr><th>"+cat+"</th><th>Posts</th><th>Engagement</th><th>vs last week</th></tr>"+rows.map(r=>
-  `<tr><td>${esc(r.name)}</td><td>${r.posts}</td><td>${n(r.engagement)}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"new":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
-
- $("cov").textContent=`${S.coverage?S.coverage[cat]:0} of ${S.posts} posts describe a ${cat}. The rest do not say, so they are not counted.`;
- const cb=S.combos||[];pair=Math.min(pair,Math.max(cb.length-1,0));
- tabs($("pairs"),cb.map(c=>c.pair),(cb[pair]||{}).pair,v=>pair=cb.findIndex(c=>c.pair===v));
- $("combo").innerHTML=cb.length?`<tr><th>${esc(cb[pair].a)}</th><th>${esc(cb[pair].b)}</th><th>Posts</th><th>Engagement</th><th>vs last week</th></tr>`+cb[pair].rows.map(r=>
-  `<tr><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${r.posts}</td><td>${n(r.engagement)}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"new":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join(""):"<tr><td>No combinations yet: no post describes two of these together.</td></tr>";
- $("phr").innerHTML=Object.entries(S.phrases||{}).map(([k,v])=>`<table><tr><th>Before "${k}"</th><th>Posts</th></tr>`+(v.map(r=>`<tr><td>${esc(r.phrase)}</td><td>${r.posts}</td></tr>`).join("")||"<tr><td>None yet</td></tr>")+"</table>").join("");
- $("srch").innerHTML="<tr><th>Search term</th><th>Trend</th><th>Interest</th><th>Previous</th><th>Change</th></tr>"+(S.search_interest||[]).map(r=>
-  `<tr><td>${esc(r.keyword)}</td><td>${spark(r.series)}</td><td>${r.current}</td><td>${r.prev??"–"}</td><td class="${r.change_pct>0?"up":r.change_pct<0?"dn":""}">${r.change_pct==null?"–":(r.change_pct>0?"+":"")+r.change_pct+"%"}</td></tr>`).join("");
+const $=id=>document.getElementById(id),n=x=>(x||0).toLocaleString("en-IN");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SW={Red:"#c0282d",Green:"#2f8f4e",Blue:"#2f5fc4",Yellow:"#f0c419",Pink:"#e75a9b",Orange:"#ef8a24",Purple:"#7d3fa8",Black:"#1d1d1d",White:"#f7f4ee",Grey:"#9aa0a6",Gold:"#c9a227"};
+const ICON={product:"👗",fabric:"🧶",colour:"🎨","body colour":"🖌️",body:"🌸","border colour":"🖌️",border:"📏","pallu colour":"🖌️",pallu:"🎀",motif:"🦚"};
+const COLOURS=["colour","body colour","border colour","pallu colour"];
+let S,plat="all";
+const delta=p=>p==null?'<span class="d new">new</span>':p===0?'<span class="d flat">0%</span>':
+ `<span class="d ${p>0?"up":"dn"}">${p>0?"▲":"▼"} ${Math.abs(p)>=1000?(Math.abs(p)/1000).toFixed(1)+"k":Math.abs(p)}%</span>`;
+function spark(v,w=240,h=46){if(!v||v.length<2)return"";const mx=Math.max(...v,1e-9),mn=Math.min(...v);
+ const pts=v.map((y,i)=>[i/(v.length-1)*w,h-4-(y-mn)/((mx-mn)||1)*(h-8)]);const l=pts.map(p=>p.map(x=>x.toFixed(1)).join(",")).join(" ");
+ return`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${h} ${l} ${w},${h}" fill="var(--acc2)" opacity=".18"/><polyline points="${l}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+function platforms(){return[...new Set([...(S.expected_platforms||[]),...Object.keys(S.platforms)])]}
+function kpis(){
+ const P=S.platforms,names=platforms(),pick=plat==="all"?Object.values(P):[P[plat]||{}];
+ const sum=k=>pick.reduce((a,p)=>a+(p[k]||0),0);
+ $("kpis").innerHTML=["posts","views","likes","comments","shares"].map(k=>{
+  const tot=Object.values(P).reduce((a,p)=>a+p[k],0)||1;
+  return`<div class="kpi"><span>${k}</span><b>${n(sum(k))}</b><div class="split">${Object.entries(P).map(([nm,p])=>`<i class="${nm}" style="width:${p[k]/tot*100}%" title="${nm}: ${n(p[k])}"></i>`).join("")}</div></div>`}).join("");
+ $("kpis").insertAdjacentHTML("beforeend",`<div class="kpi"><span>platforms</span><b style="font-size:15px;margin-top:8px">${names.map(nm=>`<div class="legend" style="margin:0 0 3px;color:var(--fg)"><span><i style="background:${{youtube:"#e0483e",instagram:"#c13584",facebook:"#3b6fd4"}[nm]||"#999"}"></i>${nm}</span><span class="mut">${n((P[nm]||{}).posts)} posts</span></div>`).join("")}</b></div>`);
 }
-fetch("data/summary.json").then(r=>r.json()).then(s=>{S=s;const up=s.generated_at?new Date(s.generated_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"";
- $("sub").textContent=`Last 7 days to ${s.as_of} · ${s.posts} posts`+(up?` · updated ${up}`:"");render()})
+function winner(){
+ const A=S.attributes,top=c=>(A[c]||[])[0];
+ const order=["product","fabric","colour","body","border","pallu","motif"];
+ const parts=order.filter(c=>top(c)).map(c=>{const t=top(c);const sw=COLOURS.includes(c)&&SW[t.name]?`<span class="sw" style="background:${SW[t.name]};display:inline-block;vertical-align:-2px;margin-right:5px"></span>`:"";
+  return`<div class="part"><small>${c}</small>${sw}<b>${esc(t.name)}</b></div>`});
+ const t=[top("colour"),top("fabric"),top("product")].filter(Boolean).map(x=>x.name).join(" · ");
+ $("win").innerHTML=`<h3>✨ This week's winning look</h3><div class="big">${esc(t||"Not enough data yet")}</div><div class="parts">${parts.join("")}</div>
+ <p class="sub" style="margin:12px 0 0">The most engaging choice in each category, put together.</p>`;
+ const all=Object.entries(A).flatMap(([c,rs])=>rs.map(r=>({...r,c})));
+ const rising=all.filter(r=>r.change_pct!=null&&r.posts>=2).sort((a,b)=>b.change_pct-a.change_pct)[0];
+ const falling=all.filter(r=>r.change_pct!=null&&r.change_pct<0&&r.posts>=2).sort((a,b)=>a.change_pct-b.change_pct)[0];
+ const fresh=all.filter(r=>r.change_pct==null&&!COLOURS.includes(r.c)).sort((a,b)=>b.engagement-a.engagement)[0];
+ const best=(S.combos||[]).flatMap(c=>c.rows.map(r=>({...r,pair:c.pair}))).sort((a,b)=>b.engagement-a.engagement)[0];
+ const I=[[ "🚀","Rising fastest",rising&&`${rising.name} <span class="mut">(${rising.c})</span> ${delta(rising.change_pct)}`],
+  ["🆕","Newcomer to watch",fresh&&`${fresh.name} <span class="mut">(${fresh.c})</span>`],
+  ["💞","Best combination",best&&`${esc(best.a)} + ${esc(best.b)}`],
+  ["📉","Cooling off",falling&&`${falling.name} <span class="mut">(${falling.c})</span> ${delta(falling.change_pct)}`]].filter(i=>i[2]);
+ $("insights").innerHTML=I.map(([ic,l,v])=>`<div class="ins"><span class="ic">${ic}</span><div><small>${l}</small><b>${v}</b></div></div>`).join("");
+}
+function atlas(){
+ const A=S.attributes,cov=S.coverage||{};
+ $("atlas").innerHTML=Object.keys(A).map(c=>{
+  const rs=(A[c]||[]).slice(0,6);
+  const mx=Math.max(...rs.map(r=>Math.max(r.engagement,r.prev_engagement)),1);
+  const pct=S.posts?Math.round((cov[c]||0)/S.posts*100):0;
+  const body=rs.length?rs.map(r=>`<div class="brow"><div class="nm">${COLOURS.includes(c)&&SW[r.name]?`<span class="sw" style="background:${SW[r.name]}"></span>`:""}<span>${esc(r.name)}</span></div>${delta(r.change_pct)}
+   <div class="track"><div class="b" style="width:${r.engagement/mx*100}%"></div>${r.prev_engagement?`<div class="p" style="left:calc(${r.prev_engagement/mx*100}% - 1px)"></div>`:""}</div>
+   <div class="meta">${r.posts} post${r.posts===1?"":"s"} · engagement ${n(r.engagement)}</div></div>`).join(""):`<p class="empty">No post describes this yet.</p>`;
+  return`<div class="acard"><header><h3>${ICON[c]||""} ${esc(c)}</h3><span class="cov">${cov[c]||0} of ${S.posts} posts (${pct}%)</span></header><div class="covbar"><i style="width:${pct}%"></i></div>${body}</div>`}).join("");
+}
+function combos(){
+ const cb=S.combos||[];
+ $("combos").innerHTML=cb.map(c=>`<div class="acard"><header><h3>${esc(c.a)} <span style="color:var(--acc2)">×</span> ${esc(c.b)}</h3></header>`+
+  (c.rows.slice(0,5).map(r=>`<div class="crow"><div class="pair"><b>${esc(r.a)}</b><em>+</em><b>${esc(r.b)}</b></div><div class="cm">${delta(r.change_pct)}<br>${r.posts} post${r.posts===1?"":"s"} · ${n(r.engagement)}</div></div>`).join("")||`<p class="empty">No post describes both yet.</p>`)+`</div>`).join("")||`<div class="nodata">No combinations yet.</div>`;
+ const ph=S.phrases||{};
+ $("phr").innerHTML=Object.entries(ph).map(([k,v])=>{const mx=Math.max(...v.map(r=>r.posts),1);
+  return`<div class="acard"><header><h3>Before “${esc(k)}”</h3></header><div class="cloud">${v.map(r=>`<span style="font-size:${12+r.posts/mx*8}px">${esc(r.phrase)}<sup>${r.posts}</sup></span>`).join("")||'<p class="empty">None yet</p>'}</div></div>`}).join("");
+ $("srch").innerHTML=(S.search_interest||[]).map(r=>`<div class="scard"><div class="kw">${esc(r.keyword)}</div><div class="v">${r.current} ${delta(r.change_pct)}</div><div class="mut" style="font-size:12px">previous ${r.prev??"–"}</div>${spark(r.series)}</div>`).join("")||`<div class="nodata">No search data yet.</div>`;
+}
+function render(){
+ $("plats").innerHTML="";["all",...platforms()].forEach(p=>{const b=document.createElement("button");b.className="chip"+(p===plat?" on":"");b.textContent=p;b.onclick=()=>{plat=p;render()};$("plats").append(b)});
+ kpis();
+}
+fetch("data/summary.json").then(r=>r.json()).then(s=>{S=s;
+ const up=s.generated_at?new Date(s.generated_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"";
+ $("sub").textContent=`Last 7 days to ${s.as_of} · ${s.posts} posts`+(up?` · updated ${up}`:"");
+ render();winner();atlas();combos()})
  .catch(()=>$("sub").textContent="No data yet. Run a scan first.");
 </script>
 </body></html>
