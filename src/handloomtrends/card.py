@@ -14,23 +14,40 @@ from pathlib import Path
 
 MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 WIDTH, SCALE = 600, 2
-SECTIONS = (("fabric", "Fabric"), ("colour", "Colour"), ("body", "Body"), ("border", "Border"), ("pallu", "Pallu"))
+STYLE_GROUPS = (  # style card: (category, label, bar colour)
+    ("product", "Product", "#a8323f"), ("fabric", "Fabric", "#c9822b"), ("colour", "Colour", "#7a1f2b"),
+    ("body", "Body", "#2f6f6b"), ("border", "Border", "#8a5a00"), ("pallu", "Pallu", "#5b3a8c"),
+    ("motif", "Motif", "#3d6b2e"))
+PLATFORM_STYLE = {"youtube": ("▶", "#e0312b"), "instagram": ("◎", "#c13584"), "facebook": ("f", "#1877f2")}
 PLATFORM_ICONS = {"youtube": "▶️", "instagram": "📸", "facebook": "👍"}
 
 CSS = """
 *{box-sizing:border-box;margin:0}
-body{width:600px;padding:20px;background:#fbf5ea;color:#2b1a14;font:15px/1.4 -apple-system,'Segoe UI',Helvetica,sans-serif}
-.head{background:linear-gradient(135deg,#7a1f2b,#a8323f);color:#fff;border-radius:16px;padding:18px 20px}
-.head h1{font-size:21px}.head p{opacity:.85;font-size:13px;margin-top:2px}
-.plats{display:flex;gap:10px;margin:12px 0}
-.plat{flex:1;background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px #0001}
-.plat b{display:block;font-size:13px;text-transform:capitalize}.plat span{font-size:12px;color:#7a6358}
-.sec{background:#fff;border-radius:12px;padding:12px 14px;margin-top:10px;box-shadow:0 1px 3px #0001}
-.sec h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#a8323f;margin-bottom:6px}
-.row{display:flex;justify-content:space-between;align-items:center;padding:3px 0}
-.chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
+body{width:600px;padding:20px;background:#f7efe0;color:#2b1a14;font:15px/1.4 -apple-system,'Segoe UI',Helvetica,sans-serif}
+.head{background:linear-gradient(135deg,#5e1420,#a8323f 60%,#c9822b);color:#fff;border-radius:18px;padding:20px 22px;position:relative;overflow:hidden}
+.head:after{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:#ffffff18}
+.head small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.head h1{font-size:24px;margin-top:2px}.head p{opacity:.88;font-size:13px;margin-top:3px}
+.kpis{display:flex;gap:8px;margin:12px 0}
+.kpi{flex:1;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 3px #0001}
+.kpi b{display:block;font-size:20px}.kpi span{font-size:11px;color:#7a6358;text-transform:uppercase;letter-spacing:.06em}
+.sec{background:#fff;border-radius:14px;padding:13px 15px;margin-top:10px;box-shadow:0 1px 3px #0001}
+.sec h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.row{padding:4px 0}.line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-weight:600;text-transform:capitalize}.meta{font-size:12px;color:#7a6358}
+.bar{height:6px;background:#f1e7d6;border-radius:99px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;border-radius:99px}
+.chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
 .up{background:#dcf5e3;color:#14773a}.down{background:#fde2e2;color:#b42318}.new{background:#fdefc8;color:#8a5a00}
-.warn{margin-top:10px;background:#fdefc8;color:#6b4500;border-radius:12px;padding:10px 14px;font-size:13px}
+.plat{display:flex;align-items:center;gap:10px;padding:5px 0}
+.badge{width:30px;height:30px;border-radius:9px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.plat div{flex:1}.plat b{text-transform:capitalize}
+.spark{display:flex;align-items:flex-end;gap:2px;height:22px;width:64px}.spark i{flex:1;background:#c9822b;border-radius:2px 2px 0 0;min-height:2px}
+.pair{font-size:11px;color:#7a6358;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.06em}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{background:#f7efe0;border-radius:99px;padding:3px 10px;font-size:12px}
+.tag em{font-style:normal;color:#a8323f;font-weight:600}
+.warn{margin-top:10px;background:#fdefc8;color:#6b4500;border-radius:14px;padding:10px 14px;font-size:13px}
+.foot{text-align:center;font-size:11px;color:#9a8478;margin-top:12px}
 """
 
 
@@ -40,22 +57,114 @@ def _chip(change: int | None) -> str:
     return f'<span class="chip {"up" if change >= 0 else "down"}">{change:+d}%</span>'
 
 
-def card_html(summary: dict, warning: str | None = None) -> str:
+def _page(body: str) -> str:
+    return f"<!doctype html><meta charset=utf-8><style>{CSS}</style><body data-shown>{body}</body>"
+
+
+def _head(kind: str, summary: dict) -> str:
+    return (f'<div class="head"><small>{html.escape(kind)}</small><h1>Mangalagiri handloom</h1>'
+            f'<p>7 days to {html.escape(summary["as_of"])} · {summary["posts"]} posts analysed</p></div>')
+
+
+def _bars(rows: list[dict], colour: str, key: str = "engagement", label: str = "name") -> str:
+    top = max((r[key] for r in rows), default=0) or 1
+    return "".join(
+        f'<div class="row"><div class="line"><span class="name">{html.escape(str(r[label]))}</span>'
+        f'{_chip(r["change_pct"]) if "change_pct" in r else ""}</div>'
+        f'<div class="bar"><i style="width:{max(4, round(r[key] / top * 100))}%;background:{colour}"></i></div>'
+        f'<div class="meta">{r["posts"]} posts · {r[key]:,} engagement</div></div>' for r in rows)
+
+
+def _section(title: str, colour: str, inner: str) -> str:
+    return (f'<div class="sec"><h2 style="color:{colour}"><span class="dot" style="background:{colour}"></span>'
+            f'{html.escape(title)}</h2>{inner}</div>')
+
+
+def _warn(warning: str | None) -> str:
+    return f'<div class="warn">⚠️ {html.escape(warning)}</div>' if warning else ""
+
+
+def overview_html(summary: dict, warning: str | None = None) -> str:
     e = html.escape
-    plats = "".join(
-        f'<div class="plat"><b>{PLATFORM_ICONS.get(n, "")} {e(n)}</b><span>{p["posts"]} posts<br>'
-        f'{p["likes"]:,} likes · {p["comments"]:,} comments</span></div>'
-        for n, p in summary["platforms"].items())
-    secs = ""
-    for cat, label in SECTIONS:
-        rows = "".join(f'<div class="row"><span>{e(r["name"])}</span>{_chip(r["change_pct"])}</div>'
-                       for r in summary["attributes"].get(cat, [])[:3])
+    plats = summary["platforms"]
+    total = lambda k: sum(p.get(k, 0) for p in plats.values())  # noqa: E731
+    kpis = "".join(f'<div class="kpi"><b>{v:,}</b><span>{k}</span></div>' for k, v in
+                   (("posts", summary["posts"]), ("likes", total("likes")), ("comments", total("comments")),
+                    ("views", total("views"))))
+    rows = ""
+    for n, p in plats.items():
+        icon, colour = PLATFORM_STYLE.get(n, ("•", "#7a6358"))
+        rows += (f'<div class="plat"><span class="badge" style="background:{colour}">{icon}</span>'
+                 f'<div><b>{e(n)}</b><div class="meta">{p["posts"]} posts · {p["likes"]:,} likes · '
+                 f'{p["comments"]:,} comments</div></div></div>')
+    interest = ""
+    for r in summary.get("search_interest", [])[:5]:
+        top = max(r["series"], default=0) or 1
+        bars = "".join(f'<i style="height:{max(8, round(v / top * 100))}%"></i>' for v in r["series"])
+        interest += (f'<div class="plat"><div><b>{e(r["keyword"])}</b><div class="meta">interest {r["current"]}</div></div>'
+                     f'<span class="spark">{bars}</span>{_chip(r["change_pct"])}</div>')
+    body = _head("Weekly snapshot", summary) + f'<div class="kpis">{kpis}</div>'
+    body += _section("Platforms", "#7a1f2b", rows)
+    if interest:
+        body += _section("Google search interest", "#c9822b", interest)
+    return _page(body + _warn(warning))
+
+
+card_html = overview_html
+
+
+def styles_html(summary: dict, part: int = 0) -> str | None:
+    """Style cards are split in two (what the garment is, then its design parts) to stay readable in Telegram."""
+    groups = STYLE_GROUPS[:3] if part == 0 else STYLE_GROUPS[3:]
+    body = _head("What is trending" if part == 0 else "Design details", summary)
+    shown = False
+    for cat, label, colour in groups:
+        rows = summary["attributes"].get(cat, [])[:4]
         if rows:
-            secs += f'<div class="sec"><h2>Top {label}</h2>{rows}</div>'
-    extra = f'<div class="warn">⚠️ {e(warning)}</div>' if warning else ""
-    return (f"<!doctype html><meta charset=utf-8><style>{CSS}</style><body data-shown>"
-            f'<div class="head"><h1>Mangalagiri trends</h1><p>7 days to {e(summary["as_of"])} · '
-            f'{summary["posts"]} posts</p></div><div class="plats">{plats}</div>{secs}{extra}</body>')
+            shown = True
+            body += _section(f"Top {label}", colour, _bars(rows, colour))
+    if not shown:
+        return None
+    cov = summary.get("coverage", {})
+    if cov and part == 1:
+        n = summary["posts"] or 1
+        body += (f'<div class="foot">Posts describing: ' + " · ".join(
+            f'{c} {round(cov.get(c, 0) / n * 100)}%' for c in ("border", "pallu", "body")) + "</div>")
+    return _page(body)
+
+
+def combos_html(summary: dict) -> str | None:
+    e = html.escape
+    inner = ""
+    for c in summary.get("combos", []):
+        tags = "".join(f'<span class="tag">{e(r["a"])} + {e(r["b"])} <em>{r["posts"]}</em></span>'
+                       for r in c["rows"][:6])
+        inner += f'<div class="pair">{e(c["pair"])}</div><div class="tags">{tags}</div>'
+    ph = ""
+    for part, rows in summary.get("phrases", {}).items():
+        if rows:
+            tags = "".join(f'<span class="tag">{e(r["phrase"])} <em>{r["posts"]}</em></span>' for r in rows[:6])
+            ph += f'<div class="pair">before “{e(part)}”</div><div class="tags">{tags}</div>'
+    if not (inner or ph):
+        return None
+    body = _head("Style pairings", summary)
+    if inner:
+        body += _section("Popular combinations", "#a8323f", inner)
+    if ph:
+        body += _section("Words people use", "#2f6f6b", ph)
+    return _page(body)
+
+
+def top_text(summary: dict, limit: int = 8) -> str | None:
+    """Top designs as a Telegram HTML message with links (stays under the 4096 character limit)."""
+    e = html.escape
+    lines = [f"🏆 <b>Top designs</b> · {e(summary['as_of'])}"]
+    for i, d in enumerate(summary.get("top_designs", [])[:limit], 1):
+        title = e((d["title"] or d["caption"] or d["url"])[:60].strip())
+        tags = e(", ".join(d["tags"][:4]))
+        lines.append(f'\n{i}. {PLATFORM_ICONS.get(d["platform"], "")} <a href="{e(d["url"])}">{title}</a>\n'
+                     f'   {d["engagement"]:,} eng · {d["likes"]:,} ❤ · {d["comments"]:,} 💬' + (f"\n   {tags}" if tags else ""))
+    return "\n".join(lines) if len(lines) > 1 else None
 
 
 def caption(summary: dict) -> str:
@@ -141,10 +250,18 @@ def render(page_html: str, timeout: int = 60) -> bytes:
             os.close(recv)
 
 
-def card_png(summary: dict, warning: str | None = None) -> bytes | None:
-    """The card image, or None when Chrome isn't available (the text alert still goes out)."""
+def card_pngs(summary: dict, warning: str | None = None) -> list[tuple[bytes, str]]:
+    """The report as (image, caption) pairs, one per category; empty when Chrome isn't available."""
+    pages = [(overview_html(summary, warning), caption(summary)),
+             (styles_html(summary, 0), "🎨 <b>Styles</b> · product, fabric, colour"),
+             (styles_html(summary, 1), "🪡 <b>Design details</b> · body, border, pallu, motif"),
+             (combos_html(summary), "🔗 <b>Combinations</b> · what goes with what")]
+    out = []
     try:
-        return render(card_html(summary, warning))
+        for page, cap in pages:
+            if page:
+                out.append((render(page), cap))
     except Exception as err:
-        print(f"card image skipped: {type(err).__name__}: {err}")
-        return None
+        print(f"card images skipped: {type(err).__name__}: {err}")
+        return []
+    return out

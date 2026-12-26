@@ -55,13 +55,17 @@ def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the c
     warning = alert_mod.instagram_token_warning(os.environ)
     if dry_run or png:
         typer.echo(alert_mod.format_card(summary) + (f"\n\n⚠️ {warning}" if warning else ""))
-        if png and (image := card.card_png(summary, warning)):
-            png.write_bytes(image)
-            typer.echo(f"card image -> {png}")
+        if png:
+            for i, (image, _) in enumerate(card.card_pngs(summary, warning)):
+                path = png.with_name(f"{png.stem}-{i + 1}{png.suffix}")
+                path.write_bytes(image)
+                typer.echo(f"card image -> {path}")
         return
-    image = card.card_png(summary, warning)
-    if image:
-        sent = alert_mod.send_photo(image, card.caption(summary))
+    images = card.card_pngs(summary, warning)
+    if images:
+        sent = all([alert_mod.send_photo(png, cap) for png, cap in images])
+        if text := card.top_text(summary):
+            alert_mod.send(text, html=True)
     else:
         sent = alert_mod.send(alert_mod.format_card(summary) + (f"\n\n⚠️ {warning}" if warning else ""))
     if not sent:
