@@ -60,3 +60,14 @@ def send(text: str) -> bool:
     httpx.post(f"https://api.telegram.org/bot{token}/sendMessage",
                data={"chat_id": chat, "text": text}, timeout=30).raise_for_status()
     return True
+
+
+def send_photo(png: bytes, caption: str) -> bool:
+    """Send the card image with an HTML caption (Bot API sendPhoto, multipart upload)."""
+    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not (token and chat):
+        return False
+    httpx.post(f"https://api.telegram.org/bot{token}/sendPhoto",
+               data={"chat_id": chat, "caption": caption, "parse_mode": "HTML"},
+               files={"photo": ("card.png", png, "image/png")}, timeout=60).raise_for_status()
+    return True
