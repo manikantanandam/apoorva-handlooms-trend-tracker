@@ -2,15 +2,27 @@
 
 Quota: each search costs 100 units of the 10,000 daily free quota.
 """
+import re
 from datetime import datetime, timezone
 
 import httpx
 
 from ..config import YOUTUBE_QUERIES
-from ..models import Post
+from ..models import CAPTION_CHARS, Post
 
 API = "https://www.googleapis.com/youtube/v3"
 COMMENT_VIDEOS = 15  # read comments for the most-engaged videos only
+SHORT_SECONDS = 180  # Shorts can be up to 3 minutes; the API has no Shorts flag, so length decides
+_DURATION = re.compile(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?")
+
+
+def _format(video: dict) -> str:
+    """Live (a live stream, e.g. a live sale, now or recorded), Short, or Video."""
+    if "liveStreamingDetails" in video:
+        return "Live"
+    d, h, m, s = (int(x or 0) for x in _DURATION.match(video.get("contentDetails", {}).get("duration", "")).groups())
+    seconds = ((d * 24 + h) * 60 + m) * 60 + s
+    return "Short" if 0 < seconds <= SHORT_SECONDS else "Video"
 
 
 def _get(client: httpx.Client, path: str, **params) -> dict:
@@ -34,17 +46,18 @@ def collect(since: datetime, env, queries: list[str] | None = None) -> list[Post
         posts: list[Post] = []
         ids = list(found)
         for i in range(0, len(ids), 50):
-            data = _get(c, "videos", key=key, part="snippet,statistics", id=",".join(ids[i:i + 50]))
+            data = _get(c, "videos", key=key, part="snippet,statistics,contentDetails,liveStreamingDetails",
+                        id=",".join(ids[i:i + 50]))
             for v in data.get("items", []):
                 s, st = v["snippet"], v.get("statistics", {})
                 thumbs = s.get("thumbnails", {})
                 posts.append(Post(
                     platform="youtube", post_id=v["id"], url=f"https://www.youtube.com/watch?v={v['id']}",
-                    title=s.get("title", ""), caption=s.get("description", "")[:500],
+                    title=s.get("title", ""), caption=s.get("description", "")[:CAPTION_CHARS],
                     author=s.get("channelTitle", ""), posted_at=s.get("publishedAt", ""),
                     thumbnail=(thumbs.get("medium") or thumbs.get("default") or {}).get("url", ""),
                     views=int(st.get("viewCount", 0)), likes=int(st.get("likeCount", 0)),
-                    comments=int(st.get("commentCount", 0)), query=found[v["id"]],
+                    comments=int(st.get("commentCount", 0)), query=found[v["id"]], format=_format(v),
                 ))
         for p in sorted(posts, key=lambda p: p.likes + 3 * p.comments, reverse=True)[:COMMENT_VIDEOS]:
             try:

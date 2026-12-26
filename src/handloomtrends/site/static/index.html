@@ -20,6 +20,10 @@
  <div class="insights" id="insights"></div>
 </div>
 
+<h2>🎬 Formats</h2>
+<p class="sub">Which kind of post earns the most engagement per post, per platform. Shorts are videos up to 3 minutes; Live includes recorded live sales.</p>
+<div class="combos" id="fmts"></div>
+
 <h2>🎨 Style atlas</h2>
 <p class="sub">Every attribute at a glance. Bars show this week's engagement, the tick marks last week, the chip shows the change.</p>
 <div class="key"><span><i style="background:var(--bar)"></i>this week</span><span><i style="background:var(--prev);width:4px;height:12px"></i>last week</span></div>
@@ -43,8 +47,9 @@
 const $=id=>document.getElementById(id),n=x=>(x||0).toLocaleString("en-IN");
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const SW={Red:"#c0282d",Green:"#2f8f4e",Blue:"#2f5fc4",Yellow:"#f0c419",Pink:"#e75a9b",Orange:"#ef8a24",Purple:"#7d3fa8",Black:"#1d1d1d",White:"#f7f4ee",Grey:"#9aa0a6",Gold:"#c9a227"};
-const ICON={product:"👗",fabric:"🧶",colour:"🎨","body colour":"🖌️",body:"🌸","border colour":"🖌️",border:"📏","pallu colour":"🖌️",pallu:"🎀",motif:"🦚"};
-const COLOURS=["colour","body colour","border colour","pallu colour"];
+const ICON={product:"👗",fabric:"🧶",colour:"🎨","photo colour":"📷","body colour":"🖌️",body:"🌸","border colour":"🖌️",border:"📏","pallu colour":"🖌️",pallu:"🎀",motif:"🦚"};
+const COLOURS=["colour","photo colour","body colour","border colour","pallu colour"];
+const lead=r=>r.lead&&r.lead_share>=50?` · <b>${r.lead_share}% from ${esc(r.lead)}</b>`:"";
 let S,plat="all";
 const delta=p=>p==null?'<span class="d new">new</span>':p===0?'<span class="d flat">0%</span>':
  `<span class="d ${p>0?"up":"dn"}">${p>0?"▲":"▼"} ${Math.abs(p)>=1000?(Math.abs(p)/1000).toFixed(1)+"k":Math.abs(p)}%</span>`;
@@ -87,7 +92,7 @@ function atlas(){
   const pct=S.posts?Math.round((cov[c]||0)/S.posts*100):0;
   const body=rs.length?rs.map(r=>`<div class="brow"><div class="nm">${COLOURS.includes(c)&&SW[r.name]?`<span class="sw" style="background:${SW[r.name]}"></span>`:""}<span>${esc(r.name)}</span></div>${delta(r.change_pct)}
    <div class="track"><div class="b" style="width:${r.engagement/mx*100}%"></div>${r.prev_engagement?`<div class="p" style="left:calc(${r.prev_engagement/mx*100}% - 1px)"></div>`:""}</div>
-   <div class="meta">${r.posts} post${r.posts===1?"":"s"} · engagement ${n(r.engagement)}</div></div>`).join(""):`<p class="empty">No post describes this yet.</p>`;
+   <div class="meta">${r.posts} post${r.posts===1?"":"s"} · engagement ${n(r.engagement)}${lead(r)}</div></div>`).join(""):`<p class="empty">No post describes this yet.</p>`;
   return`<div class="acard"><header><h3>${ICON[c]||""} ${esc(c)}</h3><span class="cov">${cov[c]||0} of ${S.posts} posts (${pct}%)</span></header><div class="covbar"><i style="width:${pct}%"></i></div>${body}</div>`}).join("");
 }
 function combos(){
@@ -99,6 +104,11 @@ function combos(){
   return`<div class="acard"><header><h3>Before “${esc(k)}”</h3></header><div class="cloud">${v.map(r=>`<span style="font-size:${12+r.posts/mx*8}px">${esc(r.phrase)}<sup>${r.posts}</sup></span>`).join("")||'<p class="empty">None yet</p>'}</div></div>`}).join("");
  $("srch").innerHTML=(S.search_interest||[]).map(r=>`<div class="scard"><div class="kw">${esc(r.keyword)}</div><div class="v">${r.current} ${delta(r.change_pct)}</div><div class="mut" style="font-size:12px">previous ${r.prev??"–"}</div>${spark(r.series)}</div>`).join("")||`<div class="nodata">No search data yet.</div>`;
 }
+function formats(){
+ const by={};(S.formats||[]).forEach(f=>(by[f.platform]=by[f.platform]||[]).push(f));
+ $("fmts").innerHTML=Object.entries(by).map(([p,rs])=>`<div class="acard"><header><h3>${esc(p)}</h3></header>`+
+  rs.map(r=>`<div class="crow"><div class="pair"><b>${esc(r.format)}</b></div><div class="cm">${n(r.avg_engagement)} avg<br>${r.posts} post${r.posts===1?"":"s"}</div></div>`).join("")+`</div>`).join("")||`<div class="nodata">Formats are recorded from the next scan.</div>`;
+}
 function render(){
  $("plats").innerHTML="";["all",...platforms()].forEach(p=>{const b=document.createElement("button");b.className="chip"+(p===plat?" on":"");b.textContent=p;b.onclick=()=>{plat=p;render()};$("plats").append(b)});
  kpis();
@@ -106,7 +116,7 @@ function render(){
 fetch("data/summary.json").then(r=>r.json()).then(s=>{S=s;
  const up=s.generated_at?new Date(s.generated_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"";
  $("sub").textContent=`Last 7 days to ${s.as_of} · ${s.posts} posts`+(up?` · updated ${up}`:"");
- render();winner();atlas();combos()})
+ render();winner();formats();atlas();combos()})
  .catch(()=>$("sub").textContent="No data yet. Run a scan first.");
 </script>
 </body></html>

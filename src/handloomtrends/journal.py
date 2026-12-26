@@ -52,6 +52,8 @@ def load(days: int, as_of: date | None = None, root: Path = JOURNAL) -> pd.DataF
     if not frames:
         return pd.DataFrame(columns=FIELDS)
     df = pd.concat(frames).drop_duplicates(["platform", "post_id"], keep="last")  # files are date-sorted
+    df = df.reindex(columns=FIELDS, fill_value="")  # files written before photo_colour and format existed
+    df[["photo_colour", "format"]] = df[["photo_colour", "format"]].fillna("")  # such rows mixed with newer ones
     posted = pd.to_datetime(df["posted_at"], utc=True, errors="coerce")
     start = pd.Timestamp(as_of - timedelta(days=days - 1), tz="UTC")
     return df[posted >= start].reset_index(drop=True)

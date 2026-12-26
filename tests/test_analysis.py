@@ -313,3 +313,51 @@ def test_telegram_post_retries_network_errors(monkeypatch):
     monkeypatch.setattr(alert.httpx, "post", post)
     alert._post("sendMessage", data={})
     assert len(calls) == 3
+
+
+def test_tag_reads_telugu():
+    t = analysis.tag("మంగళగిరి చేనేత ఎర్రని బోర్డర్‌తో పట్టు చీరలు")
+    assert t["product"] == ["Saree"] and t["fabric"] == ["Mangalagiri pattu"]
+    assert t["border colour"] == ["Red"]
+    assert analysis.is_relevant("మంగళగిరి హ్యాండ్‌లూమ్స్ చీరలు")  # zero-width joiner inside the word
+
+
+def test_trends_skip_catalogue_posts_and_name_the_lead_seller():
+    rows = [post("a", 1, "Mangalagiri handloom red saree", likes=300), post("b", 1, "Mangalagiri handloom red saree", likes=100),
+            post("live", 1, "Mangalagiri handloom live sale red green blue pink saree", likes=5000)]
+    rows[0].author, rows[1].author, rows[2].author = "big", "small", "big"
+    df = analysis.prepare(pd.DataFrame([p.row() for p in rows]))
+    red = {r["name"]: r for r in analysis.trends(df, df.iloc[:0])["colour"]}["Red"]
+    assert red["posts"] == 2 and red["engagement"] == 400  # the live video names 4 colours: counts for none
+    assert red["lead"] == "big" and red["lead_share"] == 75
+
+
+def test_photo_colour_names_the_saree_not_skin_or_background():
+    from PIL import Image
+    from handloomtrends import photo
+    img = Image.new("RGB", (100, 100), (250, 250, 250))  # white background
+    img.paste((150, 20, 40), (30, 25, 70, 80))  # maroon saree in the centre
+    img.paste((224, 172, 140), (40, 20, 60, 35))  # face
+    assert photo.dominant(img) == "Red"
+    assert photo.dominant(Image.new("RGB", (50, 50), (245, 245, 240))) == "White"
+
+
+def test_load_reads_journal_files_without_photo_colour(tmp_path):
+    pd.DataFrame([post("a", 1, "x").row()]).drop(columns="photo_colour").to_csv(tmp_path / "2026-12-24.csv", index=False)
+    df = journal.load(7, TODAY, tmp_path)
+    assert df["photo_colour"].tolist() == [""] and "photo colour" in analysis.prepare(df)["tags"][0]
+
+
+def test_youtube_format_from_length_and_live():
+    from handloomtrends.collectors import youtube
+    assert youtube._format({"contentDetails": {"duration": "PT59S"}}) == "Short"
+    assert youtube._format({"contentDetails": {"duration": "PT2M30S"}}) == "Short"
+    assert youtube._format({"contentDetails": {"duration": "PT1H2M"}}) == "Video"
+    assert youtube._format({"contentDetails": {"duration": "PT3H"}, "liveStreamingDetails": {}}) == "Live"
+
+
+def test_formats_rank_engagement_per_post():
+    rows = [post("a", 1, "x", likes=10), post("b", 1, "x", likes=30), post("c", 1, "x", likes=500), post("d", 1, "x")]
+    rows[0].format, rows[1].format, rows[2].format = "Short", "Short", "Live"  # d predates formats
+    out = analysis.formats(analysis.prepare(pd.DataFrame([p.row() for p in rows])))
+    assert [(r["format"], r["posts"], r["avg_engagement"]) for r in out] == [("Live", 1, 500), ("Short", 2, 20)]
