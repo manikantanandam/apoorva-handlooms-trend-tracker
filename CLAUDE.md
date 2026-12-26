@@ -21,7 +21,7 @@ Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu
 - `analysis.py`: keeps only posts mentioning Mangalagiri and handloom, and not power loom/machine made (`config.RELEVANCE_KEYWORDS`, `HANDLOOM_KEYWORDS`, `EXCLUDE_KEYWORDS`; applied at collection and again when summarising), tags them from text using `config.ATTRIBUTES` (product, fabric, colour, body, border, pallu, motif, plus the colour of each part from phrases like "maroon border"), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
 - `analysis.combos` / `phrases` / `coverage`: popular style pairs (`config.COMBOS`), the wording found before "border"/"pallu"/"body" (finds styles the dictionary lacks), and how many posts describe each category. Only a minority of posts describe border or pallu, so reports show coverage.
 - `site/`: `build` writes `data/summary.json` next to `static/index.html` (Chart.js from cdnjs, no build step).
-- Workflows: `daily-scan.yml` (scan, alert, PR with journal), `pulse-scan.yml` (every 3h, no alert, same journal PR flow; both share a concurrency group), `pages.yml` (deploy on push to main), `tests.yml`.
+- Workflows: `daily-scan.yml` (scan, alert, PR with journal), `pulse-scan.yml` (every 3h, Instagram only on every other run to stay under Meta's request limit, no alert, same journal PR flow; both share a concurrency group), `pages.yml` (deploy on push to main), `tests.yml`.
 
 ## Git workflow
 
