@@ -285,3 +285,31 @@ def test_history_buckets_new_posts_and_growth_between_scans():
     assert sum(sum(s["posts"].values()) for s in h["new_by_day"]) == 2 and len(h["hours"]) == 24
     assert h["growth"][0]["likes"] == 15 and h["growth"][0]["posts"] == 1  # only post "a" is in both scans
     assert history.summarize(posts.iloc[:0], hist.iloc[:0])["new_by_slot"] == []
+
+
+def test_history_cards_render_from_the_series():
+    from handloomtrends import card
+    hist = {"first_post": "2026-12-19T08:00:00+05:30", "scans": [{"t": "2026-12-26T15:43:00+05:30"}],
+            "new_by_day": [{"t": "2026-12-25T00:00:00+05:30", "posts": {"youtube": 4, "instagram": 2}},
+                           {"t": "2026-12-26T00:00:00+05:30", "posts": {"youtube": 1}}],
+            "new_by_slot": [], "growth": [{"t": "2026-12-26T15:43:00+05:30", "platform": "youtube", "engagement": 900}],
+            "hours": [{"hour": 10, "posts": 5, "avg_engagement": 700}] + [{"hour": h, "posts": 0, "avg_engagement": 0} for h in range(1, 24)],
+            "style_days": ["2026-12-24", "2026-12-25", "2026-12-26"], "styles": {"colour": {"Gold": [1, 3, 5]}}}
+    page = card.history_html(hist)
+    assert "Nothing recorded" in page and "10:00" in page and "900" in page
+    assert "Gold" in card.styles_history_html(hist) and card.styles_history_html({**hist, "styles": {}}) is None
+def test_telegram_post_retries_network_errors(monkeypatch):
+    import httpx
+    from handloomtrends import alert
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setattr(alert.time, "sleep", lambda s: None)
+    calls = []
+
+    def post(url, **kw):
+        calls.append(url)
+        if len(calls) < 3:
+            raise httpx.ConnectError("reset")
+        return httpx.Response(200, request=httpx.Request("POST", url))
+    monkeypatch.setattr(alert.httpx, "post", post)
+    alert._post("sendMessage", data={})
+    assert len(calls) == 3

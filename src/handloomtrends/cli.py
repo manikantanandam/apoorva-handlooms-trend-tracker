@@ -5,10 +5,10 @@ from pathlib import Path
 
 import typer
 
-from . import alert as alert_mod, analysis, card, journal, period as period_mod, trends
+from . import alert as alert_mod, analysis, card, history, journal, period as period_mod, trends
 from .collectors import collect_all, instagram, youtube
 from .models import Post
-from .site import build
+from .site import HISTORY_DAYS, build
 
 app = typer.Typer(no_args_is_help=True, help="Handloom saree trend scanner")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -62,6 +62,10 @@ def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the c
                 path = png.with_name(f"{png.stem}-{i + 1}{png.suffix}")
                 path.write_bytes(image)
                 typer.echo(f"card image -> {path}")
+            for i, (image, _) in enumerate(card.history_pngs(history.summarize(journal.load(HISTORY_DAYS), journal.history()))):
+                path = png.with_name(f"{png.stem}-history{i + 1}{png.suffix}")
+                path.write_bytes(image)
+                typer.echo(f"history image -> {path}")
             if made := card.period_png(period):
                 path = png.with_name(f"{png.stem}-period{png.suffix}")
                 path.write_bytes(made[0])
@@ -74,6 +78,8 @@ def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the c
             if text := card.period_text(period):
                 alert_mod.send(text, html=True)
         sent = all([alert_mod.send_photo(png, cap) for png, cap in images])
+        for png, cap in card.history_pngs(history.summarize(journal.load(HISTORY_DAYS), journal.history())):
+            alert_mod.send_photo(png, cap)
         if text := card.top_text(summary):
             alert_mod.send(text, html=True)
     else:
