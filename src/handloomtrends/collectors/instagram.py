@@ -13,13 +13,14 @@ from datetime import datetime, timezone
 import httpx
 
 from ..config import INSTAGRAM_HASHTAGS, INSTAGRAM_WATCHLIST
-from ..models import Post
+from ..models import CAPTION_CHARS, Post
 
 log = logging.getLogger("handloom")
 API = "https://graph.facebook.com/v21.0"
 MEDIA_FIELDS = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count"
 HASHTAG_FIELDS = "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count"
 LIMIT = 50  # most recent posts per account; enough to cover 7 days for any normal posting rate
+FORMATS = {"IMAGE": "Photo", "CAROUSEL_ALBUM": "Carousel", "VIDEO": "Reel"}  # Instagram videos are all Reels now
 
 
 def fetch(client: httpx.Client, uid: str, token: str, username: str, since: datetime) -> list[Post]:
@@ -34,10 +35,10 @@ def fetch(client: httpx.Client, uid: str, token: str, username: str, since: date
             continue
         posts.append(Post(
             platform="instagram", post_id=m["id"], url=m.get("permalink", ""),
-            caption=m.get("caption", "")[:500], author=found.get("username", username),
+            caption=m.get("caption", "")[:CAPTION_CHARS], author=found.get("username", username),
             posted_at=posted.isoformat(), thumbnail=m.get("thumbnail_url") or m.get("media_url", ""),
             likes=int(m.get("like_count", 0)), comments=int(m.get("comments_count", 0)),
-            query=f"@{username}",
+            query=f"@{username}", format=FORMATS.get(m.get("media_type", ""), ""),
         ))
     return posts
 
@@ -83,9 +84,11 @@ def fetch_hashtag(client: httpx.Client, uid: str, token: str, tag: str, since: d
                 continue
             posts.append(Post(
                 platform="instagram", post_id=m["id"], url=m.get("permalink", ""),
-                caption=m.get("caption", "")[:500], posted_at=_parse_ts(m["timestamp"]).isoformat(),
-                thumbnail=m.get("media_url", ""), likes=int(m.get("like_count", 0)),
-                comments=int(m.get("comments_count", 0)), query=f"#{tag}",
+                caption=m.get("caption", "")[:CAPTION_CHARS], posted_at=_parse_ts(m["timestamp"]).isoformat(),
+                # A hashtag video's media_url is the video file, and hashtag search gives no thumbnail for it
+                thumbnail="" if m.get("media_type") == "VIDEO" else m.get("media_url", ""),
+                likes=int(m.get("like_count", 0)), comments=int(m.get("comments_count", 0)), query=f"#{tag}",
+                format=FORMATS.get(m.get("media_type", ""), ""),
             ))
     return posts
 

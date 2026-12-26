@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from . import alert as alert_mod, analysis, card, history, journal, period as period_mod, trends
+from . import alert as alert_mod, analysis, card, history, journal, period as period_mod, photo, trends
 from .collectors import collect_all, instagram, youtube
 from .models import Post
 from .site import HISTORY_DAYS, build
@@ -27,11 +27,12 @@ def scan(platform: list[str] = typer.Option(None, help="Limit to youtube, instag
             if not platform or name in platform:
                 rows = known[known["platform"] == name].to_dict("records")
                 posts += module.refresh_stats([Post(**r) for r in rows], os.environ)
+        photo.fill(posts, known)
         path = journal.save(posts, now.date())
         journal.snapshot(posts, now)
         typer.echo(f"pulse: {len(posts)} posts -> {path}")
         return
-    posts = collect_all(now - timedelta(days=days), platform)
+    posts = photo.fill(collect_all(now - timedelta(days=days), platform), journal.load(days))
     path = journal.save(posts, now.date())
     journal.snapshot(posts, now)
     typer.echo(f"{len(posts)} posts -> {path}")

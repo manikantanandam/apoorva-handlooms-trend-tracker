@@ -17,8 +17,9 @@ MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 WIDTH, SCALE = 600, 2
 STYLE_GROUPS = (  # style card: (category, label, bar colour)
     ("product", "Product", "#a8323f"), ("fabric", "Fabric", "#c9822b"), ("colour", "Colour", "#7a1f2b"),
-    ("body", "Body", "#2f6f6b"), ("border", "Border", "#8a5a00"), ("pallu", "Pallu", "#5b3a8c"),
+    ("photo colour", "Photo colour", "#b0413e"), ("body", "Body", "#2f6f6b"), ("border", "Border", "#8a5a00"), ("pallu", "Pallu", "#5b3a8c"),
     ("motif", "Motif", "#3d6b2e"))
+LEAD_SHARE = 50  # % of a trend's engagement from one seller before the card names them
 PLATFORM_STYLE = {"youtube": ("▶", "#e0312b"), "instagram": ("◎", "#c13584"), "facebook": ("f", "#1877f2")}
 PLATFORM_ICONS = {"youtube": "▶️", "instagram": "📸", "facebook": "👍"}
 
@@ -73,7 +74,14 @@ def _bars(rows: list[dict], colour: str, key: str = "engagement", label: str = "
         f'<div class="row"><div class="line"><span class="name">{html.escape(str(r[label]))}</span>'
         f'{_chip(r["change_pct"]) if "change_pct" in r else ""}</div>'
         f'<div class="bar"><i style="width:{max(4, round(r[key] / top * 100))}%;background:{colour}"></i></div>'
-        f'<div class="meta">{r["posts"]} posts · {r[key]:,} engagement</div></div>' for r in rows)
+        f'<div class="meta">{r["posts"]} posts · {r[key]:,} engagement{_lead(r)}</div></div>' for r in rows)
+
+
+def _lead(row: dict) -> str:
+    """Names the seller behind most of a trend's engagement, when one seller brought at least LEAD_SHARE of it."""
+    if row.get("lead") and (row.get("lead_share") or 0) >= LEAD_SHARE:
+        return f' · <b>{row["lead_share"]}% from {html.escape(row["lead"])}</b>'
+    return ""
 
 
 def _section(title: str, colour: str, inner: str) -> str:
@@ -106,6 +114,12 @@ def overview_html(summary: dict, warning: str | None = None) -> str:
                      f'<span class="spark">{bars}</span>{_chip(r["change_pct"])}</div>')
     body = _head("Point in time · 7-day view", summary) + f'<div class="kpis">{kpis}</div>'
     body += _section("Platforms", "#7a1f2b", rows)
+    fmts = "".join(f'<div class="plat"><span class="badge" style="background:{PLATFORM_STYLE.get(f["platform"], ("", "#7a6358"))[1]}">'
+                   f'{PLATFORM_STYLE.get(f["platform"], ("•",))[0]}</span><div><b>{e(f["format"])}</b><div class="meta">'
+                   f'{f["posts"]} posts · {f["avg_engagement"]:,} avg engagement</div></div></div>'
+                   for f in summary.get("formats", []))
+    if fmts:
+        body += _section("Formats · engagement per post", "#5b3a8c", fmts)
     if interest:
         body += _section("Google search interest", "#c9822b", interest)
     return _page(body + _warn(warning))
@@ -116,7 +130,7 @@ card_html = overview_html
 
 def styles_html(summary: dict, part: int = 0) -> str | None:
     """Style cards are split in two (what the garment is, then its design parts) to stay readable in Telegram."""
-    groups = STYLE_GROUPS[:3] if part == 0 else STYLE_GROUPS[3:]
+    groups = STYLE_GROUPS[:4] if part == 0 else STYLE_GROUPS[4:]
     body = _head("What is trending" if part == 0 else "Design details", summary)
     shown = False
     for cat, label, colour in groups:
@@ -420,7 +434,7 @@ def render(page_html: str, timeout: int = 60) -> bytes:
 def card_pngs(summary: dict, warning: str | None = None) -> list[tuple[bytes, str]]:
     """The report as (image, caption) pairs, one per category; empty when Chrome isn't available."""
     pages = [(overview_html(summary, warning), caption(summary)),
-             (styles_html(summary, 0), "🎨 <b>Styles</b> · product, fabric, colour"),
+             (styles_html(summary, 0), "🎨 <b>Styles</b> · product, fabric, colour, photo colour"),
              (styles_html(summary, 1), "🪡 <b>Design details</b> · body, border, pallu, motif"),
              (combos_html(summary), "🔗 <b>Combinations</b> · what goes with what")]
     out = []
