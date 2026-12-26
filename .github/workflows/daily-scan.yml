@@ -1,5 +1,5 @@
 # Collects posts once a day (Instagram's recent_media only reaches back 24h, so the
-# journal builds the 7-day window), opens a PR with the snapshot, merges it and redeploys Pages.
+# journal builds the 7-day window; pulse-scan.yml adds a light scan every 3 hours), opens a PR with the snapshot, merges it and redeploys Pages.
 # Secrets: YOUTUBE_API_KEY, IG_USER_ID, IG_ACCESS_TOKEN, FB_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 name: Daily scan
 on:
@@ -10,6 +10,9 @@ permissions:
   contents: write
   pull-requests: write
   actions: write  # to dispatch the Pages workflow after merging
+concurrency:
+  group: scan  # the daily and pulse scans write the same journal day file
+  cancel-in-progress: false
 jobs:
   scan:
     runs-on: ubuntu-latest

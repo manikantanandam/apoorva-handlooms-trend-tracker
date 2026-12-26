@@ -19,14 +19,14 @@ def _get(client: httpx.Client, path: str, **params) -> dict:
     return r.json()
 
 
-def collect(since: datetime, env) -> list[Post]:
+def collect(since: datetime, env, queries: list[str] | None = None) -> list[Post]:
     key = env.get("YOUTUBE_API_KEY")
     if not key:
         return []
     after = since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     found: dict[str, str] = {}  # video id -> query
     with httpx.Client() as c:
-        for q in YOUTUBE_QUERIES:
+        for q in queries or YOUTUBE_QUERIES:
             data = _get(c, "search", key=key, q=q, part="id", type="video", order="viewCount",
                         publishedAfter=after, maxResults=50, regionCode="IN")
             for item in data.get("items", []):
@@ -55,3 +55,18 @@ def collect(since: datetime, env) -> list[Post]:
             p.top_comments = " || ".join(
                 i["snippet"]["topLevelComment"]["snippet"]["textDisplay"][:200] for i in data.get("items", []))
     return posts
+
+
+def refresh_stats(posts: list[Post], env) -> list[Post]:
+    """The same posts with today's views, likes and comment counts (1 quota unit per 50 videos)."""
+    key = env.get("YOUTUBE_API_KEY")
+    if not key or not posts:
+        return []
+    by_id = {p.post_id: p for p in posts}
+    ids = list(by_id)
+    with httpx.Client() as c:
+        for i in range(0, len(ids), 50):
+            for v in _get(c, "videos", key=key, part="statistics", id=",".join(ids[i:i + 50])).get("items", []):
+                st, p = v.get("statistics", {}), by_id[v["id"]]
+                p.views, p.likes, p.comments = (int(st.get(k, 0)) for k in ("viewCount", "likeCount", "commentCount"))
+    return list(by_id.values())

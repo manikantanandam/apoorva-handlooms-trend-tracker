@@ -44,6 +44,8 @@ YOUTUBE_QUERIES = [
     "mangalagiri handloom dress material", "mangalagiri handloom cotton dress material",
     "mangalagiri handloom pattu dress material", "mangalagiri handloom nizam border saree", "mangalagiri handloom",
 ]
+# The 3-hourly pulse scan searches only these (each search costs 100 of YouTube's 10,000 daily quota units).
+PULSE_YOUTUBE_QUERIES = YOUTUBE_QUERIES[:2]
 
 # Facebook has no public search; list the Page IDs to follow (needs Page Public Content Access).
 FACEBOOK_PAGES: list[str] = []
