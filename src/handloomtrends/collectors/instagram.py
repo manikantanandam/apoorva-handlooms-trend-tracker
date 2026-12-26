@@ -115,3 +115,48 @@ def collect(since: datetime, env) -> list[Post]:
                     log.warning("instagram rate limit reached; stopping Instagram for this scan")
                     break
     return list(posts.values())
+
+
+def refresh_stats(posts: list[Post], env, top: int = 20) -> list[Post]:
+    """The `top` most-engaged posts with today's like and comment counts, for the pulse scan.
+
+    Posts from a watchlist account come from one Business Discovery call per account; hashtag posts are read
+    directly by media id, which Meta may refuse for other people's media, so those that fail keep their old counts
+    (and are left out of the result). A rate limit stops the refresh."""
+    uid, token = env.get("IG_USER_ID"), env.get("IG_ACCESS_TOKEN")
+    if not (uid and token) or not posts:
+        return []
+    chosen = sorted(posts, key=lambda p: p.likes + 3 * p.comments, reverse=True)[:top]
+    out: list[Post] = []
+    longago = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    with httpx.Client(timeout=30) as c:
+        try:
+            for username in sorted({p.query[1:] for p in chosen if p.query.startswith("@")}):
+                try:
+                    fresh = {m.post_id: m for m in fetch(c, uid, token, username, longago)}
+                except (httpx.HTTPStatusError, KeyError) as exc:
+                    log.warning("instagram refresh @%s skipped: %s", username, _why(exc))
+                    if _rate_limited(exc):
+                        raise
+                    continue
+                for p in chosen:
+                    if p.post_id in fresh:
+                        p.likes, p.comments = fresh[p.post_id].likes, fresh[p.post_id].comments
+                        out.append(p)
+            for p in chosen:
+                if p.query.startswith("@"):
+                    continue
+                try:
+                    r = c.get(f"{API}/{p.post_id}", params={"fields": "like_count,comments_count", "access_token": token})
+                    r.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    log.warning("instagram refresh %s skipped: %s", p.post_id, _why(exc))
+                    if _rate_limited(exc):
+                        raise
+                    continue
+                m = r.json()
+                p.likes, p.comments = int(m.get("like_count", p.likes)), int(m.get("comments_count", p.comments))
+                out.append(p)
+        except httpx.HTTPStatusError:  # rate limited: keep what was refreshed
+            pass
+    return out

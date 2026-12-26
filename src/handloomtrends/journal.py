@@ -1,4 +1,7 @@
-"""One CSV per scan day in journal/days/. Each row is a post's metrics as seen that day."""
+"""One CSV per scan day in journal/days/. Each row is a post's metrics as seen that day.
+
+journal/snapshots/ keeps the history: every scan appends one row per post with its counts and the scan time, never
+rewritten, so growth over hours and days can be rebuilt later."""
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -7,6 +10,8 @@ import pandas as pd
 from .models import FIELDS, Post
 
 JOURNAL = Path("journal/days")
+SNAPSHOTS = Path("journal/snapshots")
+METRICS = ["scanned_at", "platform", "post_id", "views", "likes", "comments", "shares"]
 
 
 def save(posts: list[Post], day: date, root: Path = JOURNAL) -> Path:
@@ -20,6 +25,23 @@ def save(posts: list[Post], day: date, root: Path = JOURNAL) -> Path:
         new = pd.concat([old, new]).drop_duplicates(["platform", "post_id"], keep="last")
     new.to_csv(path, index=False)
     return path
+
+
+def snapshot(posts: list[Post], scanned_at: datetime, root: Path = SNAPSHOTS) -> Path:
+    """Append this scan's counts for every post to the day's history file (one row per post per scan)."""
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / f"{scanned_at.date().isoformat()}.csv"
+    rows = pd.DataFrame([{**{k: getattr(p, k) for k in METRICS[1:]}, "scanned_at": scanned_at.isoformat(timespec="minutes")}
+                         for p in posts], columns=METRICS)
+    rows.to_csv(path, mode="a", header=not path.exists(), index=False)
+    return path
+
+
+def history(post_ids: list[str] | None = None, root: Path = SNAPSHOTS) -> pd.DataFrame:
+    """Every recorded snapshot, oldest first, optionally only for some post ids."""
+    frames = [pd.read_csv(f, keep_default_na=False) for f in sorted(root.glob("*.csv"))]
+    df = pd.concat(frames) if frames else pd.DataFrame(columns=METRICS)
+    return df[df["post_id"].isin(post_ids)] if post_ids else df
 
 
 def load(days: int, as_of: date | None = None, root: Path = JOURNAL) -> pd.DataFrame:

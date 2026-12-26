@@ -9,7 +9,7 @@ Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu
 ## Commands
 
 - Setup: `uv sync`; tests: `uv run pytest` (offline, synthetic posts); single test: `uv run pytest tests/test_analysis.py::test_tag_finds_weave_and_colour`
-- `uv run handloom scan [--platform youtube] [--pulse]`: collects posts, writes `journal/days/<date>.csv`; `--pulse` is the light 3-hourly scan (new posts of the last 3h from `config.PULSE_YOUTUBE_QUERIES` and Instagram, plus fresh YouTube counts for the week's videos)
+- `uv run handloom scan [--platform youtube] [--pulse]`: collects posts, writes `journal/days/<date>.csv`; `--pulse` is the light 3-hourly scan (new posts of the last 3h from `config.PULSE_YOUTUBE_QUERIES` and Instagram, plus fresh counts for the week's YouTube videos and the 20 most-engaged Instagram posts)
 - `uv run handloom report` / `alert [--dry-run] [--png card.png]`: 7-day summary card (alert sends it to Telegram as an image rendered by headless Chrome in `card.py`, as text if Chrome is missing)
 - `uv run handloom site [--out site]`: builds the dashboard from the journal; serve with `python -m http.server -d site`
 - Secrets (env): `YOUTUBE_API_KEY`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `FB_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. A platform without its secret is skipped.
@@ -17,7 +17,7 @@ Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu
 ## Architecture (`src/handloomtrends/`)
 
 - `collectors/`: one module per platform returning `models.Post` rows. API limits shape the design: Instagram uses Business Discovery on `config.INSTAGRAM_WATCHLIST` (public Business/Creator accounts only) plus hashtag search on `config.INSTAGRAM_HASHTAGS` (works in development mode through the app's Instagram Public Content Access feature; `recent_media` reaches back only 24h so the daily journal builds the 7-day window; 30 unique hashtags per 7 days); likes and comment counts only, no comment text, views or reshares; needs `IG_USER_ID` and a 60-day `IG_ACCESS_TOKEN`); YouTube has no shares; Facebook has no public search (only listed Pages in `config.FACEBOOK_PAGES`, needs Page Public Content Access).
-- `journal.py`: one CSV per scan day; `load(days)` keeps each post's latest snapshot posted within the window.
+- `journal.py`: `snapshot` appends every scan's counts per post to `journal/snapshots/<date>.csv` (append-only history, read with `history()`); one CSV per scan day; `load(days)` keeps each post's latest snapshot posted within the window.
 - `analysis.py`: keeps only posts mentioning Mangalagiri and handloom, and not power loom/machine made (`config.RELEVANCE_KEYWORDS`, `HANDLOOM_KEYWORDS`, `EXCLUDE_KEYWORDS`; applied at collection and again when summarising), tags them from text using `config.ATTRIBUTES` (product, fabric, colour, body, border, pallu, motif, plus the colour of each part from phrases like "maroon border"), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
 - `analysis.combos` / `phrases` / `coverage`: popular style pairs (`config.COMBOS`), the wording found before "border"/"pallu"/"body" (finds styles the dictionary lacks), and how many posts describe each category. Only a minority of posts describe border or pallu, so reports show coverage.
 - `site/`: `build` writes `data/summary.json` next to `static/index.html` (Chart.js from cdnjs, no build step).
