@@ -116,10 +116,26 @@ COLOUR_PARTS = ["body", "border", "pallu"]
 PART_WORDS = {"body": ["body", "బాడీ"], "border": ["border", "బోర్డర్"], "pallu": ["pallu", "పల్లు", "కొంగు"]}
 COLOUR_WORDS = ["colour", "color", "రంగు"]  # optional word between the colour and the part
 # Category order on the dashboard and in the alert card.
-CATEGORY_ORDER = ["product", "fabric", "colour", "photo colour", "body colour", "body", "border colour", "border",
+CATEGORY_ORDER = ["product", "fabric", "price", "colour", "photo colour", "body colour", "body", "border colour", "border",
                   "pallu colour", "pallu", "motif"]
 # Pairs of categories whose combinations are reported ("which border goes with which body").
-COMBOS = [("body", "border"), ("border", "pallu"), ("body", "pallu"), ("fabric", "border"), ("colour", "border")]
+COMBOS = [("body", "border"), ("border", "pallu"), ("body", "pallu"), ("fabric", "border"), ("colour", "border"),
+          ("fabric", "price")]
+# A comment showing buying intent (asks the price, wants it, asks how to order, asks for a product) names one of
+# these. English, Telugu and Telugu written in English ("entha", "kavali", "pettandi" = please put up).
+INTENT_KEYWORDS = [
+    "price", "cost", "rate", "how much", "entha", "enta", "available", "availability", "stock", "i want", "want this",
+    "need", "kavali", "kaavali", "order", "booking", "buy", "link", "website", "whatsapp", "number", "contact", "dm",
+    "delivery", "shipping", "courier", "cod", "upload", "pettandi",
+    "ధర", "రేటు", "ఎంత", "కాస్ట్", "కావాలి", "ఆర్డర్", "బుకింగ్", "నంబర్", "డెలివరీ", "పెట్టండి",
+]
+
+# Prices quoted in a title or caption ("₹699", "Rs. 1,200", "Price : 2900/-"). The lowest one is the post's price
+# (offer price over MRP, starting price of a range). Amounts outside PRICE_RANGE are blouse pieces or not prices.
+PRICE_RANGE = (300, 50000)
+PRICE_BANDS = [(1000, "Under ₹1,000"), (2000, "₹1,000–1,999"), (3500, "₹2,000–3,499"), (6000, "₹3,500–5,999"),
+               (None, "₹6,000+")]  # (upper bound, exclusive; label)
+
 # Words ignored when listing the phrases people use before "border", "pallu" or "body".
 PHRASE_STOPWORDS = ["the", "and", "with", "for", "our", "your", "new", "this", "that", "its", "has", "have", "from",
                     "all", "any", "one", "two", "get", "see", "in", "of", "to", "on", "a", "an", "is", "are", "or",

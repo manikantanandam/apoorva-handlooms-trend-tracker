@@ -11,7 +11,7 @@ from ..config import YOUTUBE_QUERIES
 from ..models import CAPTION_CHARS, Post
 
 API = "https://www.googleapis.com/youtube/v3"
-COMMENT_VIDEOS = 15  # read comments for the most-engaged videos only
+COMMENT_VIDEOS = 60  # read comments (buyer questions) for the most-engaged videos; 1 quota unit each
 SHORT_SECONDS = 180  # Shorts can be up to 3 minutes; the API has no Shorts flag, so length decides
 _DURATION = re.compile(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?")
 

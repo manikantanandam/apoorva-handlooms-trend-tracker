@@ -8,7 +8,8 @@ import pandas as pd
 
 from . import trends as trends_mod
 from .config import (ATTRIBUTES, CATEGORY_ORDER, COLOUR_PARTS, COLOUR_WORDS, COMBOS, EXCLUDE_KEYWORDS,
-                     HANDLOOM_KEYWORDS, PART_WORDS, PHRASE_STOPWORDS, PLATFORMS, RELEVANCE_KEYWORDS)
+                     HANDLOOM_KEYWORDS, INTENT_KEYWORDS, PART_WORDS, PHRASE_STOPWORDS, PLATFORMS, PRICE_BANDS,
+                     PRICE_RANGE, RELEVANCE_KEYWORDS)
 
 MAX_PER_POST = 3  # a post naming more values of a category (a catalogue or live-sale video) counts for none of them
 W_LIKE, W_COMMENT, W_SHARE, W_VIEW = 1, 3, 5, 0.02  # a comment or share is stronger intent than a like
@@ -98,6 +99,35 @@ def combos(cur: pd.DataFrame, prev: pd.DataFrame, top: int = 8) -> list[dict]:
     return result
 
 
+_PRICE = re.compile(r"(?:₹|\brs\.?|\binr|price|rate|ధర)\s*[:\-@]?\s*(\d{1,2},\d{3}|\d{3,5})(?![\d,])"
+                    r"|(?<![\d,])(\d{1,2},\d{3}|\d{3,5})\s*/-", re.I)
+_PHONE = re.compile(r"\d{10}|\d{5}\s\d{5}")  # a seller's own comment giving a contact number
+
+
+def price(text: str) -> int | None:
+    """The lowest price quoted in the text, in rupees, None when there is none."""
+    lo, hi = PRICE_RANGE
+    found = [int((a or b).replace(",", "")) for a, b in _PRICE.findall(text)]
+    found = [x for x in found if lo <= x <= hi]
+    return min(found) if found else None
+
+
+def price_band(value: int | None) -> str | None:
+    if value is None:
+        return None
+    return next(label for top, label in PRICE_BANDS if top is None or value < top)
+
+
+def intent_comments(comments: str) -> list[str]:
+    """The comments (" || "-joined) that ask the price, want the item, ask how to order or ask for a product."""
+    out = []
+    for c in comments.split(" || "):
+        text = _norm(c)
+        if not _PHONE.search(text) and any(_pattern(k).search(text) for k in INTENT_KEYWORDS):
+            out.append(c.strip())
+    return out
+
+
 def is_relevant(text: str) -> bool:
     text = _norm(text)
     return (any(k in text for k in RELEVANCE_KEYWORDS) and any(k in text for k in HANDLOOM_KEYWORDS)
@@ -120,6 +150,12 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
     colours = df["photo_colour"] if "photo_colour" in df else pd.Series("", index=df.index)
     for tags, c in zip(df["tags"], colours.fillna("")):
         tags["photo colour"] = [c] if c else []
+    quoted = [price(f"{t} {c}") for t, c in zip(df["title"].astype(str), df["caption"].astype(str))]
+    for tags, value in zip(df["tags"], quoted):
+        tags["price"] = [price_band(value)] if value is not None else []
+    df["price"] = pd.Series(quoted, index=df.index, dtype="Int64")  # <NA> where no price is quoted
+    df["buyer_comments"] = df["top_comments"].fillna("").astype(str).map(intent_comments)
+    df["intent"] = df["buyer_comments"].map(len)
     # Platforms expose different metrics, so rank within a platform before mixing them.
     df["score"] = (df.groupby("platform")["engagement"].rank(pct=True) * 100).round(1)
     return df
@@ -130,27 +166,29 @@ def trends(cur: pd.DataFrame, prev: pd.DataFrame) -> dict[str, list[dict]]:
     def agg(df: pd.DataFrame) -> dict[tuple[str, str], list[tuple[str, float]]]:
         out: dict[tuple[str, str], list[tuple[str, float]]] = {}
         authors = df["author"].fillna("") if "author" in df else [""] * len(df)
-        for tags, eng, author in zip(df["tags"], df["engagement"], authors):
+        intents = df["intent"] if "intent" in df else [0] * len(df)
+        for tags, eng, author, intent in zip(df["tags"], df["engagement"], authors, intents):
             for cat, names in tags.items():
                 if len(names) > MAX_PER_POST:
                     continue
                 for n in names:
-                    out.setdefault((cat, n), []).append((author, eng))
+                    out.setdefault((cat, n), []).append((author, eng, intent))
         return out
 
     c, p = agg(cur), agg(prev)
     result: dict[str, list[dict]] = {cat: [] for cat in CATEGORY_ORDER}
     for (cat, name), rows in c.items():
-        eng = sum(e for _, e in rows)
-        peng = sum(e for _, e in p.get((cat, name), []))
+        eng = sum(e for _, e, _ in rows)
+        peng = sum(e for _, e, _ in p.get((cat, name), []))
         change = round((eng - peng) / peng * 100) if peng else None  # None = new, no prior week
-        by_author = pd.Series([e for _, e in rows], index=[a for a, _ in rows]).groupby(level=0).sum()
+        by_author = pd.Series([e for _, e, _ in rows], index=[a for a, _, _ in rows]).groupby(level=0).sum()
         by_author = by_author.drop("", errors="ignore")  # hashtag posts carry no author
         lead = by_author.idxmax() if len(by_author) and by_author.max() > 0 else None
         result.setdefault(cat, []).append({
             "name": name, "posts": len(rows), "engagement": round(eng), "prev_posts": len(p.get((cat, name), [])),
             "prev_engagement": round(peng), "change_pct": change, "lead": lead,
-            "lead_share": round(by_author[lead] / eng * 100) if lead else None})
+            "lead_share": round(by_author[lead] / eng * 100) if lead else None,
+            "intent": int(sum(i for _, _, i in rows))})
     for rows in result.values():
         rows.sort(key=lambda r: r["engagement"], reverse=True)
     return result
@@ -165,6 +203,35 @@ def formats(df: pd.DataFrame) -> list[dict]:
              "avg_engagement": round(g["engagement"].mean())}
             for (plat, fmt), g in known.groupby(["platform", "format"])]
     return sorted(rows, key=lambda r: (r["platform"], -r["avg_engagement"]))
+
+
+def buyers(df: pd.DataFrame, examples: int = 12) -> dict:
+    """Buying-intent comments. Only YouTube gives comment text, and only for the most-engaged videos."""
+    read = df[df["top_comments"].fillna("").astype(str) != ""]
+    rows = df[df["intent"] > 0].sort_values("engagement", ascending=False)
+    return {"posts_read": len(read), "comments_read": int(sum(len(c.split(" || ")) for c in read["top_comments"])),
+            "intent_comments": int(df["intent"].sum()), "posts_with_intent": len(rows),
+            "examples": [{"comment": c[:200], "url": r.url, "title": r.title[:80], "author": r.author}
+                         for r in rows.itertuples() for c in r.buyer_comments[:2]][:examples]}  # 2 per post, for variety
+
+
+def prices(df: pd.DataFrame) -> list[dict]:
+    """Quoted prices per product and fabric: what the market charges for each."""
+    out = []
+    for tags, value in zip(df["tags"], df["price"]):
+        if value is None or pd.isna(value):
+            continue
+        fabrics = tags.get("fabric", [])
+        # A post naming both fabrics is a mixed catalogue: its lowest price says nothing about either one
+        fab = fabrics[0] + " " if len(fabrics) == 1 else "Mixed fabric " if fabrics else ""
+        for prod in tags.get("product") or ["Unspecified product"]:
+            out.append((f"{fab}{prod.lower()}" if fab else prod, value))
+    if not out:
+        return []
+    g = pd.DataFrame(out, columns=["group", "price"]).groupby("group")["price"]
+    rows = [{"group": k, "posts": int(v.count()), "min": int(v.min()), "median": int(v.median()), "max": int(v.max())}
+            for k, v in g]
+    return sorted(rows, key=lambda r: -r["posts"])
 
 
 def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24, root=trends_mod.JOURNAL) -> dict:
@@ -188,15 +255,18 @@ def summarize(df: pd.DataFrame, as_of: date | None = None, top: int = 24, root=t
         "attributes": trends(cur, prev),
         "coverage": {cat: int(sum(1 for t in cur["tags"] if t.get(cat))) for cat in CATEGORY_ORDER},
         "formats": formats(cur), "combos": combos(cur, prev), "phrases": phrases(cur),
+        "buyers": buyers(cur), "prices": prices(cur),
         "search_interest": trends_mod.summarize(as_of, root),
     }
 
 
 def _cards(df: pd.DataFrame) -> list[dict]:
     cols = ["platform", "url", "title", "caption", "author", "posted_at", "thumbnail", "views",
-            "likes", "comments", "shares", "engagement", "score", "tags"]
+            "likes", "comments", "shares", "engagement", "score", "tags", "price", "intent"]
     out = df[cols].to_dict("records")
     for r in out:
+        r["price"] = None if r["price"] is None or pd.isna(r["price"]) else int(r["price"])
+        r["intent"] = int(r["intent"])
         r["caption"] = r["caption"][:160]
         r["engagement"] = round(r["engagement"])
         r["tags"] = [n for names in r["tags"].values() for n in names]
