@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -103,7 +104,7 @@ def overview_html(summary: dict, warning: str | None = None) -> str:
         bars = "".join(f'<i style="height:{max(8, round(v / top * 100))}%"></i>' for v in r["series"])
         interest += (f'<div class="plat"><div><b>{e(r["keyword"])}</b><div class="meta">interest {r["current"]}</div></div>'
                      f'<span class="spark">{bars}</span>{_chip(r["change_pct"])}</div>')
-    body = _head("Weekly snapshot", summary) + f'<div class="kpis">{kpis}</div>'
+    body = _head("Point in time · 7-day view", summary) + f'<div class="kpis">{kpis}</div>'
     body += _section("Platforms", "#7a1f2b", rows)
     if interest:
         body += _section("Google search interest", "#c9822b", interest)
@@ -167,8 +168,78 @@ def top_text(summary: dict, limit: int = 8) -> str | None:
     return "\n".join(lines) if len(lines) > 1 else None
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _ist(iso: str | None) -> datetime | None:
+    return datetime.fromisoformat(iso).astimezone(IST) if iso else None
+
+
+def window_label(period: dict) -> str:
+    start, end = _ist(period["start"]), _ist(period["end"])
+    if not (start and end):
+        return f"last {period['hours']} hours"
+    return f"{start:%d %b %H:%M} – {end:%H:%M} IST"
+
+
+def period_html(period: dict) -> str:
+    e = html.escape
+    d = period["delta"]
+    head = (f'<div class="head"><small>Period report · last {period["hours"]} hours</small><h1>{e(window_label(period))}</h1>'
+            f'<p>{period["scans"]} scan(s) in this window · growth since the window started</p></div>')
+    kpis = "".join(f'<div class="kpi"><b>{v}</b><span>{k}</span></div>' for k, v in (
+        ("new posts", period["new_count"]), ("likes", f'+{d["likes"]:,}'), ("comments", f'+{d["comments"]:,}'),
+        ("views", f'+{d["views"]:,}')))
+    body = head + f'<div class="kpis">{kpis}</div>'
+    if not period["scans"]:
+        return _page(body + '<div class="warn">No scan ran in this window, so there is nothing to compare.</div>')
+    rows = ""
+    for n, p in period["platforms"].items():
+        icon, colour = PLATFORM_STYLE.get(n, ("•", "#7a6358"))
+        rows += (f'<div class="plat"><span class="badge" style="background:{colour}">{icon}</span><div><b>{e(n)}</b>'
+                 f'<div class="meta">{p["new"]} new · +{p["likes"]:,} likes · +{p["comments"]:,} comments · '
+                 f'+{p["views"]:,} views</div></div></div>')
+    if rows:
+        body += _section("By platform", "#7a1f2b", rows)
+    if period["new_tags"]:
+        tags = "".join(f'<span class="tag">{e(n)} <em>{c}</em></span>' for n, c in period["new_tags"])
+        body += _section("In the new posts", "#2f6f6b", f'<div class="tags">{tags}</div>')
+    risers = "".join(
+        f'<div class="row"><div class="line"><span class="name">{e((r["title"] or r["caption"] or r["author"])[:48])}</span>'
+        f'<span class="chip up">+{r["d_engagement"]:,}</span></div><div class="meta">{e(r["platform"])} · '
+        f'+{r["d_likes"]:,} likes · +{r["d_comments"]:,} comments · +{r["d_views"]:,} views</div></div>'
+        for r in period["risers"])
+    if risers:
+        body += _section("Fastest growing posts", "#c9822b", risers)
+    if not (period["new_count"] or risers):
+        body += '<div class="warn">Quiet window: no new posts and no growth on tracked posts.</div>'
+    return _page(body)
+
+
+def period_text(period: dict) -> str | None:
+    """New posts of the window as a Telegram HTML message with links."""
+    e = html.escape
+    if not period["new_posts"]:
+        return None
+    lines = [f"🆕 <b>New in this period</b> · {e(window_label(period))}"]
+    for i, d in enumerate(period["new_posts"], 1):
+        title = e((d["title"] or d["caption"] or d["url"])[:60].strip())
+        tags = e(", ".join(d["tags"][:4]))
+        lines.append(f'\n{i}. {PLATFORM_ICONS.get(d["platform"], "")} <a href="{e(d["url"])}">{title}</a>\n'
+                     f'   {d["likes"]:,} ❤ · {d["comments"]:,} 💬 · {d["views"]:,} views' + (f"\n   {tags}" if tags else ""))
+    return "\n".join(lines)
+
+
+def period_png(period: dict) -> tuple[bytes, str] | None:
+    try:
+        return render(period_html(period)), f"⏱ <b>Period report</b> · last {period['hours']}h · {html.escape(window_label(period))}"
+    except Exception as err:
+        print(f"period card skipped: {type(err).__name__}: {err}")
+        return None
+
+
 def caption(summary: dict) -> str:
-    return f"🧵 <b>Mangalagiri trends</b> · {html.escape(summary['as_of'])} · {summary['posts']} posts"
+    return f"🧵 <b>Point in time</b> · 7 days to {html.escape(summary['as_of'])} · {summary['posts']} posts"
 
 
 def chrome() -> str:
