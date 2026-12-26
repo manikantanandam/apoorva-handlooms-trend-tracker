@@ -42,7 +42,7 @@ jobs:
           git add journal
           git commit -m "Pulse $(date -u +%F\ %H:%M)"
           git push origin "$b"
-          gh pr create --title "Pulse $(date -u +%F\ %H:%M)" --body "Daily scan snapshot." --base main --head "$b"
+          gh pr create --title "Pulse $(date -u +%F\ %H:%M)" --body "3-hourly pulse snapshot." --base main --head "$b"
           # Journal PRs only touch data files, so the workflow merges its own. A merge made with the workflow
           # token does not trigger the Pages workflow, so dispatch it explicitly.
           gh pr merge "$b" --squash --delete-branch
