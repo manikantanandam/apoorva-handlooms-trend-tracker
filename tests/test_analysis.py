@@ -253,3 +253,22 @@ def test_instagram_refresh_updates_top_posts_and_skips_failures(monkeypatch):
     out = instagram.refresh_stats(posts, {"IG_USER_ID": "u", "IG_ACCESS_TOKEN": "t"}, top=2)
     assert [(p.post_id, p.likes, p.comments) for p in out] == [("ok", 50, 7)]  # "bad" refused, "low" not in the top 2
     assert instagram.refresh_stats(posts, {}) == []
+
+
+def test_period_report_shows_new_posts_and_growth():
+    from datetime import datetime, timezone
+    from handloomtrends import period
+    now = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
+    posts = pd.DataFrame([
+        post("old", 1, "Mangalagiri handloom pattu saree gap border").row(),
+        {**post("fresh", 1, "Mangalagiri handloom cotton saree").row(), "posted_at": "2026-12-26T10:30:00+00:00"}])
+    hist = pd.DataFrame([
+        ("2026-12-26T08:00+00:00", "youtube", "old", 0, 10, 1, 0), ("2026-12-26T11:00+00:00", "youtube", "old", 0, 25, 2, 0),
+        ("2026-12-26T11:00+00:00", "youtube", "fresh", 0, 4, 0, 0), ("2026-12-26T12:00+00:00", "youtube", "fresh", 0, 9, 1, 0),
+        ("2026-12-26T12:00+00:00", "youtube", "old", 0, 30, 2, 0)],
+        columns=["scanned_at", "platform", "post_id", "views", "likes", "comments", "shares"])
+    r = period.summarize(posts, hist, 3, now)
+    assert r["new_count"] == 1 and r["scans"] == 2
+    assert r["delta"]["likes"] == 9 + 20 and r["risers"][0]["d_likes"] == 20  # fresh: all 9, old: 30 - 10
+    from handloomtrends import card
+    assert "Fastest growing" in card.period_html(r) and period.summarize(posts, hist.iloc[:0], 3, now)["scans"] == 0

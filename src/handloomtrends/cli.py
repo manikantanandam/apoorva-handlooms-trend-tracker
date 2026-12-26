@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from . import alert as alert_mod, analysis, card, journal, trends
+from . import alert as alert_mod, analysis, card, journal, period as period_mod, trends
 from .collectors import collect_all, instagram, youtube
 from .models import Post
 from .site import build
@@ -49,9 +49,11 @@ def report(as_of: str = typer.Option(None, help="YYYY-MM-DD, default today")):
 
 
 @app.command()
-def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the card image here instead of sending")):
+def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the card image here instead of sending"),
+          hours: int = typer.Option(3, help="Length of the period report window")):
     """Send the summary card image to Telegram, as text when Chrome is missing (skipped without the Telegram secrets)."""
     summary = analysis.summarize(journal.load(14))
+    period = period_mod.summarize(journal.load(14), journal.history(), hours)
     warning = alert_mod.instagram_token_warning(os.environ)
     if dry_run or png:
         typer.echo(alert_mod.format_card(summary) + (f"\n\n⚠️ {warning}" if warning else ""))
@@ -60,9 +62,17 @@ def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the c
                 path = png.with_name(f"{png.stem}-{i + 1}{png.suffix}")
                 path.write_bytes(image)
                 typer.echo(f"card image -> {path}")
+            if made := card.period_png(period):
+                path = png.with_name(f"{png.stem}-period{png.suffix}")
+                path.write_bytes(made[0])
+                typer.echo(f"period image -> {path}")
         return
     images = card.card_pngs(summary, warning)
-    if images:
+    if images:  # the period report first (what just happened), then the point-in-time 7-day view
+        if made := card.period_png(period):
+            alert_mod.send_photo(*made)
+            if text := card.period_text(period):
+                alert_mod.send(text, html=True)
         sent = all([alert_mod.send_photo(png, cap) for png, cap in images])
         if text := card.top_text(summary):
             alert_mod.send(text, html=True)

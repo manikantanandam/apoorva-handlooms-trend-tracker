@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last 3 hours · Mangalagiri Trend Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body><nav class="top"><b>🧵 Mangalagiri Trends</b><a href="./">Overview</a><a href="period.html" class="on">Last 3 hours</a><a href="designs.html">Top designs</a></nav>
+<main>
+<section class="page"><h1>⏱ What happened in the last 3 hours</h1><p id="sub">Loading…</p></section>
+<p class="sub" style="margin-top:14px">The period view: new posts and growth inside this window only. The Overview tab is the 7-day point-in-time view.</p>
+<div class="kpis" id="kpis"></div>
+
+<h2>📡 By platform</h2>
+<div class="combos" id="plats"></div>
+
+<h2>🏷 In the new posts</h2>
+<div class="acard"><div class="cloud" id="tags"></div></div>
+
+<h2>📈 Fastest growing posts</h2>
+<p class="sub">Growth since the start of the window, ranked by engagement gained.</p>
+<div class="combos" id="risers"></div>
+
+<h2>🆕 New posts</h2>
+<p class="sub">Posted inside this window, best first. Tap a card to open the post.</p>
+<div class="designs" id="fresh"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),n=x=>(x||0).toLocaleString("en-IN");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const t=iso=>new Date(iso).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const plus=x=>"+"+n(x);
+fetch("data/summary.json").then(r=>r.json()).then(s=>{const P=s.period;
+ if(!P||!P.end){$("sub").textContent="No scan history yet.";return}
+ $("sub").textContent=`${t(P.start)} – ${t(P.end)} IST · ${P.scans} scan${P.scans===1?"":"s"} in this window`;
+ $("kpis").innerHTML=[["new posts",P.new_count],["likes",plus(P.delta.likes)],["comments",plus(P.delta.comments)],["views",plus(P.delta.views)]]
+  .map(([k,v])=>`<div class="kpi"><span>${k}</span><b>${typeof v==="number"?n(v):v}</b></div>`).join("");
+ $("plats").innerHTML=Object.entries(P.platforms).map(([nm,p])=>`<div class="acard"><header><h3>${esc(nm)}</h3></header>
+  <div class="crow"><div class="pair"><b>${p.new}</b><em>new posts</em></div></div>
+  <div class="meta">${plus(p.likes)} likes · ${plus(p.comments)} comments · ${plus(p.views)} views</div></div>`).join("")||`<p class="empty">No platform data in this window.</p>`;
+ $("tags").innerHTML=P.new_tags.map(([k,c])=>`<span style="font-size:14px">${esc(k)}<sup>${c}</sup></span>`).join("")||'<p class="empty">No new posts to tag.</p>';
+ $("risers").innerHTML=P.risers.map(r=>`<div class="acard"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">
+  <header><h3>${esc((r.title||r.caption||r.author).slice(0,60))}</h3><span class="d up">+${n(r.d_engagement)}</span></header>
+  <div class="meta">${esc(r.platform)} · ${plus(r.d_likes)} likes · ${plus(r.d_comments)} comments · ${plus(r.d_views)} views</div></a></div>`).join("")||`<p class="empty">No growth on tracked posts in this window.</p>`;
+ $("fresh").innerHTML=P.new_posts.map((d,i)=>`<div class="design"><a href="${esc(d.url)}" target="_blank" rel="noopener">
+  <div class="thumb"><img loading="lazy" src="${esc(d.thumbnail)}" alt=""><span class="rank">#${i+1}</span><span class="pf ${esc(d.platform)}">${esc(d.platform)}</span></div>
+  <div class="dbody"><div class="cap">${esc(d.title||d.caption)}</div><div>${d.tags.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>
+  <div class="eng">♥ ${n(d.likes)} · 💬 ${n(d.comments)}${d.views?` · ▶ ${n(d.views)}`:""}</div></div></a></div>`).join("")||`<div class="nodata">No new posts in this window.</div>`;
+}).catch(()=>$("sub").textContent="No data yet. Run a scan first.");
+</script>
+</body></html>
