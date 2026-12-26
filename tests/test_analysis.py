@@ -272,3 +272,16 @@ def test_period_report_shows_new_posts_and_growth():
     assert r["delta"]["likes"] == 9 + 20 and r["risers"][0]["d_likes"] == 20  # fresh: all 9, old: 30 - 10
     from handloomtrends import card
     assert "Fastest growing" in card.period_html(r) and period.summarize(posts, hist.iloc[:0], 3, now)["scans"] == 0
+
+
+def test_history_buckets_new_posts_and_growth_between_scans():
+    from handloomtrends import history
+    posts = pd.DataFrame([post("a", 1, "Mangalagiri handloom pattu saree gold border").row(),
+                          post("b", 1, "Mangalagiri handloom cotton saree").row()])
+    hist = pd.DataFrame([("2026-12-26T06:00+00:00", "youtube", "a", 0, 10, 0, 0), ("2026-12-26T09:00+00:00", "youtube", "a", 0, 25, 1, 0),
+                         ("2026-12-26T09:00+00:00", "youtube", "b", 0, 3, 0, 0)],
+                        columns=["scanned_at", "platform", "post_id", "views", "likes", "comments", "shares"])
+    h = history.summarize(posts, hist)
+    assert sum(sum(s["posts"].values()) for s in h["new_by_day"]) == 2 and len(h["hours"]) == 24
+    assert h["growth"][0]["likes"] == 15 and h["growth"][0]["posts"] == 1  # only post "a" is in both scans
+    assert history.summarize(posts.iloc[:0], hist.iloc[:0])["new_by_slot"] == []

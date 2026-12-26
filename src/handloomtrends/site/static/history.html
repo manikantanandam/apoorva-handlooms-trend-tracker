@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>History · Mangalagiri Trend Tracker</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.chartbox canvas{width:100%!important;height:260px!important}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.toggle{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.toggle .chip{border-color:var(--line);background:var(--card);color:var(--fg)}
+.toggle .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+table.scans{width:100%;border-collapse:collapse;font-size:13px}
+table.scans th,table.scans td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.scans th{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+</style>
+</head>
+<body><nav class="top"><b>🧵 Mangalagiri Trends</b><a href="./">Overview</a><a href="period.html">Last 3 hours</a><a href="history.html" class="on">History</a><a href="designs.html">Top designs</a></nav>
+<main>
+<section class="page"><h1>📜 History</h1><p id="sub">Loading…</p></section>
+<div class="toggle" id="gran"></div>
+<div class="toggle" id="plats"></div>
+<p class="note" id="thin" style="display:none"></p>
+
+<h2>🆕 New posts</h2>
+<p class="sub">Posts by the time they were published, so this reaches back further than the scans.</p>
+<div class="chartbox"><canvas id="cNew"></canvas></div>
+
+<h2>📈 Growth between scans</h2>
+<p class="sub">Engagement (likes + 3×comments + 0.02×views) gained by posts seen in two consecutive scans. Each bar is the growth up to that scan.</p>
+<div class="chartbox"><canvas id="cGrow"></canvas></div>
+
+<h2>🕒 Best hours to post (IST)</h2>
+<p class="sub">Bars: posts published in that hour. Line: average engagement of those posts. Older posts have had longer to collect engagement.</p>
+<div class="chartbox"><canvas id="cHours"></canvas></div>
+
+<h2>🎨 Style trends by day</h2>
+<p class="sub">Posts per day mentioning each of the top styles in a category.</p>
+<div class="toggle" id="cats"></div>
+<div class="chartbox"><canvas id="cStyle"></canvas></div>
+
+<h2>🧾 Scan log</h2>
+<div class="chartbox" style="overflow-x:auto"><table class="scans"><thead><tr><th>Scan (IST)</th><th>Platform</th><th>Posts seen</th><th>Since previous</th><th>Likes</th><th>Comments</th><th>Views</th></tr></thead><tbody id="log"></tbody></table></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),n=x=>(x||0).toLocaleString("en-IN");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const PC={youtube:"#e0483e",instagram:"#c13584",facebook:"#1877f2"},LINES=["#9c2b38","#c8962e","#2f8f4e","#2f5fc4","#7d3fa8"];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const IST={timeZone:"Asia/Kolkata"};
+const fmt=(iso,day)=>new Date(iso).toLocaleString("en-IN",{...IST,day:"numeric",month:"short",...(day?{}:{hour:"2-digit",minute:"2-digit",hour12:false})});
+const dayKey=iso=>new Date(iso).toLocaleDateString("en-CA",IST);
+let H,gran="slot",plat="all",cat=null,charts={};
+function draw(id,cfg){charts[id]?.destroy();
+ Chart.defaults.color=css("--mut");Chart.defaults.borderColor=css("--line");Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;
+ charts[id]=new Chart($(id),cfg)}
+const pf=()=>plat==="all"?Object.keys(PC):[plat];
+function toggles(el,items,cur,on){$(el).innerHTML="";items.forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(k===cur?" on":"");b.textContent=l;b.onclick=()=>on(k);$(el).append(b)})}
+function byDay(rows,pick){const m={};rows.forEach(r=>{const k=dayKey(r.t);m[k]=m[k]||{t:k+"T12:00:00+05:30",v:{}};pick(r,m[k].v)});return Object.values(m)}
+function newSeries(){
+ const rows=gran==="slot"?H.new_by_slot:H.new_by_day;
+ return rows.map(r=>({t:r.t,v:r.posts}))}
+function growSeries(){
+ const g=H.growth.filter(r=>plat==="all"||r.platform===plat);
+ if(gran==="slot")return g.map(r=>({t:r.t,v:{[r.platform]:r.engagement}}));
+ return byDay(g,(r,v)=>{v[r.platform]=(v[r.platform]||0)+r.engagement})}
+function stacked(id,series,label,type="bar"){
+ draw(id,{type,data:{labels:series.map(s=>fmt(s.t,gran==="day")),datasets:pf().map(p=>({label:p,backgroundColor:PC[p],borderColor:PC[p],data:series.map(s=>s.v[p]||0)}))},
+  options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,ticks:{maxTicksLimit:12}},y:{stacked:true,beginAtZero:true,title:{display:true,text:label}}},plugins:{legend:{position:"bottom"}}}})}
+function hours(){
+ const hh=H.hours;
+ draw("cHours",{data:{labels:hh.map(h=>String(h.hour).padStart(2,"0")+":00"),datasets:[
+  {type:"bar",label:"posts",data:hh.map(h=>h.posts),backgroundColor:css("--acc2"),yAxisID:"y"},
+  {type:"line",label:"avg engagement",data:hh.map(h=>h.avg_engagement),borderColor:css("--acc"),backgroundColor:css("--acc"),yAxisID:"y1",tension:.3}]},
+  options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{maxTicksLimit:12}},y:{beginAtZero:true,title:{display:true,text:"posts"}},y1:{position:"right",beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:"avg engagement"}}},plugins:{legend:{position:"bottom"}}}})}
+function styles(){
+ const S=H.styles[cat]||{};
+ draw("cStyle",{type:"line",data:{labels:H.style_days.map(d=>fmt(d,true)),datasets:Object.entries(S).map(([k,v],i)=>({label:k,data:v,borderColor:LINES[i%5],backgroundColor:LINES[i%5],tension:.3}))},
+  options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{precision:0},title:{display:true,text:"posts per day"}}},plugins:{legend:{position:"bottom"}}}})}
+function log(){
+ const g=Object.fromEntries(H.growth.map(r=>[r.t+r.platform,r]));
+ $("log").innerHTML=[...H.scans].reverse().map(s=>{const r=g[s.t+s.platform];
+  return`<tr><td>${fmt(s.t)}</td><td>${esc(s.platform)}</td><td>${n(s.posts)}</td>${r?`<td>${r.posts} posts, ${fmt(r.since)}</td><td>+${n(r.likes)}</td><td>+${n(r.comments)}</td><td>+${n(r.views)}</td>`:`<td class="mut" colspan="4">first scan</td>`}</tr>`}).join("")||`<tr><td colspan="7" class="mut">No scans yet.</td></tr>`}
+function render(){
+ toggles("gran",[["slot","3-hour"],["day","Daily"]],gran,k=>{gran=k;render()});
+ toggles("plats",[["all","all platforms"],...Object.keys(PC).map(p=>[p,p])],plat,k=>{plat=k;render()});
+ const cats=Object.keys(H.styles);if(!cat||!H.styles[cat])cat=cats[0];
+ toggles("cats",cats.map(c=>[c,c]),cat,k=>{cat=k;styles()});
+ stacked("cNew",newSeries(),"new posts");
+ const gs=growSeries();stacked("cGrow",gs,"engagement gained");
+ hours();styles();log();
+ const scans=new Set(H.scans.map(s=>s.t)).size;
+ $("thin").style.display=scans<8?"block":"none";
+ $("thin").textContent=`Only ${scans} scan${scans===1?"":"s"} recorded so far. The growth chart and scan log fill in with every 3-hourly pulse; new posts and style trends already use each post's publish date.`;
+}
+fetch("data/history.json").then(r=>r.json()).then(h=>{H=h;
+ $("sub").textContent=H.first_post?`Posts since ${fmt(H.first_post,true)} · ${new Set(H.scans.map(s=>s.t)).size} scans recorded · times in IST`:"No data yet. Run a scan first.";
+ if(H.first_post)render()})
+ .catch(()=>$("sub").textContent="No data yet. Run a scan first.");
+</script>
+</body></html>
