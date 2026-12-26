@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top designs · Mangalagiri Trend Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body><nav class="top"><b>🧵 Mangalagiri Trends</b><a href="./">Overview</a><a href="designs.html" class="on">Top designs</a></nav>
+<main>
+<section class="page"><h1>🔥 Top designs this week</h1><p id="sub">Loading…</p><div class="chips" id="plats"></div></section>
+<p class="sub" style="margin-top:14px">Ranked by score within each platform. Tap a card to open the post.</p>
+<div class="designs" id="designs"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),n=x=>(x||0).toLocaleString("en-IN");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let S,plat="all";
+function designs(){
+ const P=plat==="all"?null:(S.platforms[plat]||{posts:0,top:[]});
+ const list=(P?P.top:S.top_designs).slice(0,12);
+ $("designs").innerHTML=list.map((d,i)=>`<div class="design"><a href="${esc(d.url)}" target="_blank" rel="noopener">
+  <div class="thumb"><img loading="lazy" src="${esc(d.thumbnail)}" alt=""><span class="rank">#${i+1}</span><span class="pf ${esc(d.platform)}">${esc(d.platform)}</span>
+  <div class="score" style="--s:${d.score}"><span>${Math.round(d.score)}</span></div></div>
+  <div class="dbody"><div class="cap">${esc(d.title||d.caption)}</div><div>${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
+  <div class="eng">♥ ${n(d.likes)} · 💬 ${n(d.comments)}${d.shares?` · ↗ ${n(d.shares)}`:""}${d.views?` · ▶ ${n(d.views)}`:""}</div></div></a></div>`).join("")||
+  `<div class="nodata">${P&&!P.posts?`No ${esc(plat)} posts in the last 7 days. The source may be rate-limited, unconfigured, or simply quiet.`:"No posts yet."}</div>`;
+}
+function render(){
+ $("plats").innerHTML="";["all",...new Set([...(S.expected_platforms||[]),...Object.keys(S.platforms)])].forEach(p=>{const b=document.createElement("button");b.className="chip"+(p===plat?" on":"");b.textContent=p;b.onclick=()=>{plat=p;render()};$("plats").append(b)});
+ designs();
+}
+fetch("data/summary.json").then(r=>r.json()).then(s=>{S=s;$("sub").textContent=`Last 7 days to ${s.as_of} · ${s.posts} posts`;render()})
+ .catch(()=>$("sub").textContent="No data yet. Run a scan first.");
+</script>
+</body></html>
