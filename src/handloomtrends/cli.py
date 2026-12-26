@@ -6,7 +6,7 @@ from pathlib import Path
 import typer
 
 from . import alert as alert_mod, analysis, card, journal, trends
-from .collectors import collect_all, youtube
+from .collectors import collect_all, instagram, youtube
 from .models import Post
 from .site import build
 
@@ -23,9 +23,10 @@ def scan(platform: list[str] = typer.Option(None, help="Limit to youtube, instag
     if pulse:
         posts = collect_all(now - timedelta(hours=3), platform, pulse=True)
         known = journal.load(days)
-        known = known[known["platform"] == "youtube"]
-        if not platform or "youtube" in platform:
-            posts += youtube.refresh_stats([Post(**r) for r in known.to_dict("records")], os.environ)
+        for name, module in (("youtube", youtube), ("instagram", instagram)):
+            if not platform or name in platform:
+                rows = known[known["platform"] == name].to_dict("records")
+                posts += module.refresh_stats([Post(**r) for r in rows], os.environ)
         path = journal.save(posts, now.date())
         journal.snapshot(posts, now)
         typer.echo(f"pulse: {len(posts)} posts -> {path}")
