@@ -218,3 +218,15 @@ def test_youtube_refresh_updates_counts(monkeypatch):
     out = youtube.refresh_stats([Post(platform="youtube", post_id="a", views=1, likes=1)], {"YOUTUBE_API_KEY": "k"})
     assert (out[0].views, out[0].likes, out[0].comments) == (900, 40, 3)
     assert youtube.refresh_stats([Post(platform="youtube", post_id="a")], {}) == []  # no key, nothing refreshed
+
+
+def test_snapshots_append_every_scan(tmp_path):
+    from datetime import datetime, timezone
+    from handloomtrends import journal
+    from handloomtrends.models import Post
+    t1, t2 = datetime(2026, 12, 26, 3, 0, tzinfo=timezone.utc), datetime(2026, 12, 26, 6, 0, tzinfo=timezone.utc)
+    journal.snapshot([Post(platform="youtube", post_id="a", views=10)], t1, tmp_path)
+    journal.snapshot([Post(platform="youtube", post_id="a", views=25)], t2, tmp_path)
+    h = journal.history(root=tmp_path)
+    assert list(h["views"]) == [10, 25] and h["scanned_at"].nunique() == 2
+    assert journal.history(["zzz"], tmp_path).empty

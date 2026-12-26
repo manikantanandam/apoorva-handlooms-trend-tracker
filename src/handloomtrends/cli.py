@@ -27,10 +27,12 @@ def scan(platform: list[str] = typer.Option(None, help="Limit to youtube, instag
         if not platform or "youtube" in platform:
             posts += youtube.refresh_stats([Post(**r) for r in known.to_dict("records")], os.environ)
         path = journal.save(posts, now.date())
+        journal.snapshot(posts, now)
         typer.echo(f"pulse: {len(posts)} posts -> {path}")
         return
     posts = collect_all(now - timedelta(days=days), platform)
     path = journal.save(posts, now.date())
+    journal.snapshot(posts, now)
     typer.echo(f"{len(posts)} posts -> {path}")
     if not platform:  # Google Trends is its own source, skipped when scanning a single platform
         t = trends.fetch()
