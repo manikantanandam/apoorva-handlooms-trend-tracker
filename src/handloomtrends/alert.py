@@ -53,12 +53,13 @@ def instagram_token_warning(env, client: httpx.Client | None = None, now: float 
     return None
 
 
-def send(text: str) -> bool:
+def send(text: str, html: bool = False) -> bool:
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not (token and chat):
         return False
     httpx.post(f"https://api.telegram.org/bot{token}/sendMessage",
-               data={"chat_id": chat, "text": text}, timeout=30).raise_for_status()
+               data={"chat_id": chat, "text": text[:4096], **({"parse_mode": "HTML", "disable_web_page_preview": True} if html else {})},
+               timeout=30).raise_for_status()
     return True
 
 

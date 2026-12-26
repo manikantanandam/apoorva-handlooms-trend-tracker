@@ -201,13 +201,17 @@ def test_catalogue_posts_do_not_create_combinations(tmp_path):
     assert not any(c["pair"] == "border × pallu" for c in s["combos"])
 
 
-def test_card_html_lists_platforms_and_top_attributes():
+def test_cards_split_the_report_by_category():
     from handloomtrends import card
     summary = {"as_of": "2026-12-26", "posts": 3, "platforms": {"youtube": {"posts": 3, "likes": 10, "comments": 2}},
-               "attributes": {"colour": [{"name": "Red", "change_pct": None}, {"name": "Gold", "change_pct": -5}]}}
-    page = card.card_html(summary, "token expires")
-    assert "Red" in page and "-5%" in page and "new" in page and "token expires" in page
+               "attributes": {"colour": [{"name": "Red", "posts": 2, "engagement": 9, "change_pct": None},
+                                         {"name": "Gold", "posts": 1, "engagement": 4, "change_pct": -5}]},
+               "combos": [], "phrases": {}, "top_designs": []}
+    assert "token expires" in card.overview_html(summary, "token expires") and "youtube" in card.overview_html(summary)
+    page = card.styles_html(summary)
+    assert "Red" in page and "-5%" in page and "new" in page
     assert "Top Border" not in page  # categories without rows are left out
+    assert card.combos_html(summary) is None and card.top_text(summary) is None
 
 
 def test_youtube_refresh_updates_counts(monkeypatch):
