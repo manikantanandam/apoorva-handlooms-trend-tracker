@@ -199,3 +199,12 @@ def test_catalogue_posts_do_not_create_combinations(tmp_path):
                  TODAY, tmp_path)
     s = analysis.summarize(journal.load(14, TODAY, tmp_path), TODAY, root=tmp_path / "none")
     assert not any(c["pair"] == "border × pallu" for c in s["combos"])
+
+
+def test_card_html_lists_platforms_and_top_attributes():
+    from handloomtrends import card
+    summary = {"as_of": "2026-12-26", "posts": 3, "platforms": {"youtube": {"posts": 3, "likes": 10, "comments": 2}},
+               "attributes": {"colour": [{"name": "Red", "change_pct": None}, {"name": "Gold", "change_pct": -5}]}}
+    page = card.card_html(summary, "token expires")
+    assert "Red" in page and "-5%" in page and "new" in page and "token expires" in page
+    assert "Top Border" not in page  # categories without rows are left out

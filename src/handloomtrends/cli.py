@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from . import alert as alert_mod, analysis, journal, trends
+from . import alert as alert_mod, analysis, card, journal, trends
 from .collectors import collect_all
 from .site import build
 
@@ -35,15 +35,22 @@ def report(as_of: str = typer.Option(None, help="YYYY-MM-DD, default today")):
 
 
 @app.command()
-def alert(dry_run: bool = False):
-    """Send the summary card to Telegram (skipped without TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)."""
-    card = alert_mod.format_card(analysis.summarize(journal.load(14)))
+def alert(dry_run: bool = False, png: Path = typer.Option(None, help="Save the card image here instead of sending")):
+    """Send the summary card image to Telegram, as text when Chrome is missing (skipped without the Telegram secrets)."""
+    summary = analysis.summarize(journal.load(14))
     warning = alert_mod.instagram_token_warning(os.environ)
-    if warning:
-        card += f"\n\n⚠️ {warning}"
-    if dry_run:
-        typer.echo(card)
-    elif not alert_mod.send(card):
+    if dry_run or png:
+        typer.echo(alert_mod.format_card(summary) + (f"\n\n⚠️ {warning}" if warning else ""))
+        if png and (image := card.card_png(summary, warning)):
+            png.write_bytes(image)
+            typer.echo(f"card image -> {png}")
+        return
+    image = card.card_png(summary, warning)
+    if image:
+        sent = alert_mod.send_photo(image, card.caption(summary))
+    else:
+        sent = alert_mod.send(alert_mod.format_card(summary) + (f"\n\n⚠️ {warning}" if warning else ""))
+    if not sent:
         typer.echo("No Telegram secrets; skipped")
 
 
