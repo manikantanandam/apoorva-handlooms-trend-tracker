@@ -6,3 +6,5 @@ __pycache__/
 .env
 /site/
 /_site/
+worker/.secrets.env
+worker/.wrangler/
