@@ -1,0 +1,6 @@
+name = "handloom-snapshot"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GITHUB_REPO = "manikantanandam/apoorva-handlooms-trend-tracker"
