@@ -298,3 +298,18 @@ def test_history_cards_render_from_the_series():
     page = card.history_html(hist)
     assert "Nothing recorded" in page and "10:00" in page and "900" in page
     assert "Gold" in card.styles_history_html(hist) and card.styles_history_html({**hist, "styles": {}}) is None
+def test_telegram_post_retries_network_errors(monkeypatch):
+    import httpx
+    from handloomtrends import alert
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setattr(alert.time, "sleep", lambda s: None)
+    calls = []
+
+    def post(url, **kw):
+        calls.append(url)
+        if len(calls) < 3:
+            raise httpx.ConnectError("reset")
+        return httpx.Response(200, request=httpx.Request("POST", url))
+    monkeypatch.setattr(alert.httpx, "post", post)
+    alert._post("sendMessage", data={})
+    assert len(calls) == 3
