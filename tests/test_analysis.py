@@ -285,3 +285,20 @@ def test_history_buckets_new_posts_and_growth_between_scans():
     assert sum(sum(s["posts"].values()) for s in h["new_by_day"]) == 2 and len(h["hours"]) == 24
     assert h["growth"][0]["likes"] == 15 and h["growth"][0]["posts"] == 1  # only post "a" is in both scans
     assert history.summarize(posts.iloc[:0], hist.iloc[:0])["new_by_slot"] == []
+
+
+def test_telegram_post_retries_network_errors(monkeypatch):
+    import httpx
+    from handloomtrends import alert
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setattr(alert.time, "sleep", lambda s: None)
+    calls = []
+
+    def post(url, **kw):
+        calls.append(url)
+        if len(calls) < 3:
+            raise httpx.ConnectError("reset")
+        return httpx.Response(200, request=httpx.Request("POST", url))
+    monkeypatch.setattr(alert.httpx, "post", post)
+    alert._post("sendMessage", data={})
+    assert len(calls) == 3

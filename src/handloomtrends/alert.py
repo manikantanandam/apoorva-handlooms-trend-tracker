@@ -53,22 +53,36 @@ def instagram_token_warning(env, client: httpx.Client | None = None, now: float 
     return None
 
 
+def _post(method: str, tries: int = 4, **kwargs) -> None:
+    """One Bot API call, retried with a growing pause on network errors, 429s and 5xx (a report is up to 7 sends)."""
+    token = os.environ["TELEGRAM_BOT_TOKEN"]
+    for attempt in range(tries):
+        try:
+            r = httpx.post(f"https://api.telegram.org/bot{token}/{method}", timeout=60, **kwargs)
+            if r.status_code != 429 and r.status_code < 500:
+                r.raise_for_status()
+                time.sleep(1)  # Telegram throttles a chat to about one message a second
+                return
+            wait = r.json().get("parameters", {}).get("retry_after", 2 ** attempt) if r.status_code == 429 else 2 ** attempt
+        except httpx.TransportError:
+            wait = 2 ** attempt
+        if attempt == tries - 1:
+            raise RuntimeError(f"Telegram {method} failed after {tries} tries")
+        time.sleep(wait)
+
+
 def send(text: str, html: bool = False) -> bool:
-    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if not (token and chat):
+    if not (os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID")):
         return False
-    httpx.post(f"https://api.telegram.org/bot{token}/sendMessage",
-               data={"chat_id": chat, "text": text[:4096], **({"parse_mode": "HTML", "disable_web_page_preview": True} if html else {})},
-               timeout=30).raise_for_status()
+    _post("sendMessage", data={"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": text[:4096],
+                               **({"parse_mode": "HTML", "disable_web_page_preview": True} if html else {})})
     return True
 
 
 def send_photo(png: bytes, caption: str) -> bool:
     """Send the card image with an HTML caption (Bot API sendPhoto, multipart upload)."""
-    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if not (token and chat):
+    if not (os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID")):
         return False
-    httpx.post(f"https://api.telegram.org/bot{token}/sendPhoto",
-               data={"chat_id": chat, "caption": caption, "parse_mode": "HTML"},
-               files={"photo": ("card.png", png, "image/png")}, timeout=60).raise_for_status()
+    _post("sendPhoto", data={"chat_id": os.environ["TELEGRAM_CHAT_ID"], "caption": caption, "parse_mode": "HTML"},
+          files={"photo": ("card.png", png, "image/png")})
     return True
