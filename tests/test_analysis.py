@@ -208,3 +208,13 @@ def test_card_html_lists_platforms_and_top_attributes():
     page = card.card_html(summary, "token expires")
     assert "Red" in page and "-5%" in page and "new" in page and "token expires" in page
     assert "Top Border" not in page  # categories without rows are left out
+
+
+def test_youtube_refresh_updates_counts(monkeypatch):
+    from handloomtrends.collectors import youtube
+    from handloomtrends.models import Post
+    monkeypatch.setattr(youtube, "_get", lambda c, path, **kw: {"items": [
+        {"id": "a", "statistics": {"viewCount": "900", "likeCount": "40", "commentCount": "3"}}]})
+    out = youtube.refresh_stats([Post(platform="youtube", post_id="a", views=1, likes=1)], {"YOUTUBE_API_KEY": "k"})
+    assert (out[0].views, out[0].likes, out[0].comments) == (900, 40, 3)
+    assert youtube.refresh_stats([Post(platform="youtube", post_id="a")], {}) == []  # no key, nothing refreshed

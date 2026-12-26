@@ -6,7 +6,8 @@ from pathlib import Path
 import typer
 
 from . import alert as alert_mod, analysis, card, journal, trends
-from .collectors import collect_all
+from .collectors import collect_all, youtube
+from .models import Post
 from .site import build
 
 app = typer.Typer(no_args_is_help=True, help="Handloom saree trend scanner")
@@ -15,9 +16,19 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 @app.command()
 def scan(platform: list[str] = typer.Option(None, help="Limit to youtube, instagram or facebook"),
-         days: int = 7):
+         days: int = 7,
+         pulse: bool = typer.Option(False, help="Light 3-hourly scan: new posts of the last 3h, fresh YouTube counts")):
     """Collect the last `days` of posts and log today's snapshot to journal/days/."""
     now = datetime.now(timezone.utc)
+    if pulse:
+        posts = collect_all(now - timedelta(hours=3), platform, pulse=True)
+        known = journal.load(days)
+        known = known[known["platform"] == "youtube"]
+        if not platform or "youtube" in platform:
+            posts += youtube.refresh_stats([Post(**r) for r in known.to_dict("records")], os.environ)
+        path = journal.save(posts, now.date())
+        typer.echo(f"pulse: {len(posts)} posts -> {path}")
+        return
     posts = collect_all(now - timedelta(days=days), platform)
     path = journal.save(posts, now.date())
     typer.echo(f"{len(posts)} posts -> {path}")

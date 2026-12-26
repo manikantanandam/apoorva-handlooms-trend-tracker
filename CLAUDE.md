@@ -9,7 +9,7 @@ Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu
 ## Commands
 
 - Setup: `uv sync`; tests: `uv run pytest` (offline, synthetic posts); single test: `uv run pytest tests/test_analysis.py::test_tag_finds_weave_and_colour`
-- `uv run handloom scan [--platform youtube]`: collects posts, writes `journal/days/<date>.csv`
+- `uv run handloom scan [--platform youtube] [--pulse]`: collects posts, writes `journal/days/<date>.csv`; `--pulse` is the light 3-hourly scan (new posts of the last 3h from `config.PULSE_YOUTUBE_QUERIES` and Instagram, plus fresh YouTube counts for the week's videos)
 - `uv run handloom report` / `alert [--dry-run] [--png card.png]`: 7-day summary card (alert sends it to Telegram as an image rendered by headless Chrome in `card.py`, as text if Chrome is missing)
 - `uv run handloom site [--out site]`: builds the dashboard from the journal; serve with `python -m http.server -d site`
 - Secrets (env): `YOUTUBE_API_KEY`, `IG_USER_ID`, `IG_ACCESS_TOKEN`, `FB_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. A platform without its secret is skipped.
@@ -21,7 +21,7 @@ Daily scanner of handloom Mangalagiri saree and dress-material (cotton and pattu
 - `analysis.py`: keeps only posts mentioning Mangalagiri and handloom, and not power loom/machine made (`config.RELEVANCE_KEYWORDS`, `HANDLOOM_KEYWORDS`, `EXCLUDE_KEYWORDS`; applied at collection and again when summarising), tags them from text using `config.ATTRIBUTES` (product, fabric, colour, body, border, pallu, motif, plus the colour of each part from phrases like "maroon border"), computes engagement (likes + 3 comments + 5 shares + 0.02 views), scores within platform (percentile), and compares this week with the previous week per attribute.
 - `analysis.combos` / `phrases` / `coverage`: popular style pairs (`config.COMBOS`), the wording found before "border"/"pallu"/"body" (finds styles the dictionary lacks), and how many posts describe each category. Only a minority of posts describe border or pallu, so reports show coverage.
 - `site/`: `build` writes `data/summary.json` next to `static/index.html` (Chart.js from cdnjs, no build step).
-- Workflows: `daily-scan.yml` (scan, alert, PR with journal), `pages.yml` (deploy on push to main), `tests.yml`.
+- Workflows: `daily-scan.yml` (scan, alert, PR with journal), `pulse-scan.yml` (every 3h, no alert, same journal PR flow; both share a concurrency group), `pages.yml` (deploy on push to main), `tests.yml`.
 
 ## Git workflow
 

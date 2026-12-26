@@ -1,0 +1,49 @@
+# Light scan every 3 hours: new posts of the last 3h (2 YouTube searches, Instagram hashtags) and fresh
+# YouTube counts for the week's videos (1 quota unit per 50). No alert. Merges the day's journal file, then
+# redeploys Pages so the dashboard is never more than 3 hours old. The full scan stays in daily-scan.yml.
+name: Pulse scan
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: scan
+  cancel-in-progress: false
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync
+      - name: Scan
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
+        run: uv run handloom scan --pulse
+      - name: Open PR with the journal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain journal)" ]; then exit 0; fi
+          b="journal/pulse-$(date -u +%F-%H)-$GITHUB_RUN_ID"
+          git checkout -b "$b"
+          git add journal
+          git commit -m "Pulse $(date -u +%F\ %H:%M)"
+          git push origin "$b"
+          gh pr create --title "Pulse $(date -u +%F\ %H:%M)" --body "Daily scan snapshot." --base main --head "$b"
+          # Journal PRs only touch data files, so the workflow merges its own. A merge made with the workflow
+          # token does not trigger the Pages workflow, so dispatch it explicitly.
+          gh pr merge "$b" --squash --delete-branch
+          gh workflow run pages.yml --ref main
