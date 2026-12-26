@@ -74,7 +74,7 @@ def _bars(rows: list[dict], colour: str, key: str = "engagement", label: str = "
         f'<div class="row"><div class="line"><span class="name">{html.escape(str(r[label]))}</span>'
         f'{_chip(r["change_pct"]) if "change_pct" in r else ""}</div>'
         f'<div class="bar"><i style="width:{max(4, round(r[key] / top * 100))}%;background:{colour}"></i></div>'
-        f'<div class="meta">{r["posts"]} posts · {r[key]:,} engagement{_lead(r)}</div></div>' for r in rows)
+        f'<div class="meta">{r["posts"]} posts · {r[key]:,} engagement{f" · 🛒 {r['intent']}" if r.get("intent") else ""}{_lead(r)}</div></div>' for r in rows)
 
 
 def _lead(row: dict) -> str:
@@ -167,6 +167,29 @@ def combos_html(summary: dict) -> str | None:
         body += _section("Popular combinations", "#a8323f", inner)
     if ph:
         body += _section("Words people use", "#2f6f6b", ph)
+    return _page(body)
+
+
+def buyers_html(summary: dict) -> str | None:
+    """Demand signals: quoted prices, price bands by engagement, and buyers' questions from YouTube comments."""
+    e = html.escape
+    prices = "".join(f'<div class="plat"><div><b>{e(r["group"])}</b><div class="meta">{r["posts"]} posts · '
+                     f'₹{r["min"]:,}–₹{r["max"]:,}</div></div><span class="chip new">₹{r["median"]:,} median</span></div>'
+                     for r in summary.get("prices", [])[:6])
+    bands = summary["attributes"].get("price", [])
+    b = summary.get("buyers", {})
+    asks = "".join(f'<div class="row"><div class="name" style="text-transform:none">“{e(x["comment"][:120])}”</div>'
+                   f'<div class="meta">{e(x["author"])} · {e(x["title"][:60])}</div></div>'
+                   for x in b.get("examples", [])[:6])
+    if not (prices or bands or asks):
+        return None
+    body = _head("Demand signals", summary)
+    if prices:
+        body += _section("Quoted prices", "#8a5a00", prices)
+    if bands:
+        body += _section("Price bands by engagement", "#c9822b", _bars(bands[:5], "#c9822b"))
+    if asks:
+        body += _section(f'Buyer questions · {b["intent_comments"]} of {b["comments_read"]} comments', "#2f6f6b", asks)
     return _page(body)
 
 
@@ -436,7 +459,8 @@ def card_pngs(summary: dict, warning: str | None = None) -> list[tuple[bytes, st
     pages = [(overview_html(summary, warning), caption(summary)),
              (styles_html(summary, 0), "🎨 <b>Styles</b> · product, fabric, colour, photo colour"),
              (styles_html(summary, 1), "🪡 <b>Design details</b> · body, border, pallu, motif"),
-             (combos_html(summary), "🔗 <b>Combinations</b> · what goes with what")]
+             (combos_html(summary), "🔗 <b>Combinations</b> · what goes with what"),
+             (buyers_html(summary), "🛒 <b>Demand signals</b> · prices and buyer questions")]
     out = []
     try:
         for page, cap in pages:

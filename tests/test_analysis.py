@@ -361,3 +361,27 @@ def test_formats_rank_engagement_per_post():
     rows[0].format, rows[1].format, rows[2].format = "Short", "Short", "Live"  # d predates formats
     out = analysis.formats(analysis.prepare(pd.DataFrame([p.row() for p in rows])))
     assert [(r["format"], r["posts"], r["avg_engagement"]) for r in out] == [("Live", 1, 500), ("Short", 2, 20)]
+
+
+def test_price_takes_lowest_quoted_amount():
+    assert analysis.price("Upto ₹2,000/- Only ₹1,000/-") == 1000  # offer price over MRP
+    assert analysis.price("Mangalagiri pattu Price : 2900/- free shipping") == 2900
+    assert analysis.price("Rs.1450 call 9876543210 since 1957") == 1450  # phone and year are not prices
+    assert analysis.price("blouse ₹150") is None and analysis.price("no price here") is None
+    assert analysis.price_band(999) == "Under ₹1,000" and analysis.price_band(7000) == "₹6,000+"
+
+
+def test_intent_comments_find_buyers_not_sellers():
+    got = analysis.intent_comments("Cost sir || Super collection || I want that material || "
+                                   "కాస్ట్ కూడా చెప్పవచ్చు గా || Whatsapp 9876543210 for orders")
+    assert got == ["Cost sir", "I want that material", "కాస్ట్ కూడా చెప్పవచ్చు గా"]
+
+
+def test_summary_has_prices_and_buyers(tmp_path):
+    a = post("a", 1, "Mangalagiri handloom pattu saree ₹2,500", likes=100)
+    a.top_comments = "price entha? || nice"
+    journal.save([a, post("b", 1, "Mangalagiri handloom cotton saree Rs 900")], TODAY, tmp_path)
+    s = analysis.summarize(journal.load(14, TODAY, tmp_path), TODAY)
+    assert {r["group"]: r["median"] for r in s["prices"]} == {"Mangalagiri pattu saree": 2500, "Mangalagiri cotton saree": 900}
+    assert s["buyers"]["intent_comments"] == 1 and s["buyers"]["examples"][0]["comment"] == "price entha?"
+    assert {r["name"]: r["intent"] for r in s["attributes"]["fabric"]} == {"Mangalagiri pattu": 1, "Mangalagiri cotton": 0}
